@@ -1,0 +1,28 @@
+# Shared job-file storage: a folder on your NAS, mounted by the API pods here and by the
+# GPU worker on your PC (see docs/nas-setup.md). Static PV through the NFS CSI driver you
+# already run (nfs.csi.k8s.io). Retain = deleting the PVC never deletes your files.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: gpuq-data
+spec:
+  capacity: { storage: 250Gi }          # advisory on NFS: set a real quota on the NAS if you want a cap
+  accessModes: [ReadWriteMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions: ["nfsvers=4.1"]
+  csi:
+    driver: nfs.csi.k8s.io
+    volumeHandle: gpuq-data-192.168.29.100          # any unique string
+    volumeAttributes:
+      server: 192.168.29.100
+      share: /kubernetes/gpuq                       # the folder you create on the NAS
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: gpuq-data, namespace: gpuq }
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ""
+  volumeName: gpuq-data
+  resources: { requests: { storage: 250Gi } }

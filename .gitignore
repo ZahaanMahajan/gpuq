@@ -1,0 +1,17 @@
+# build output
+/target
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# SECRETS: never commit these
+.env
+deploy/k8s/**/secret.yaml
+local.mk
+
+# local test data and stray downloads
+worker/data/
+/*.json
+*.tar.gz

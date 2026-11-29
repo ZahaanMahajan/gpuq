@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import json
+import logging
+import os
+import signal
+import threading
+
+import redis
+
+from .config import Config
+from .handlers.base import Cancelled, JobContext
+from .model_manager import ModelManager
+from .queue import Delivery, JobQueue, now_iso
+
+log = logging.getLogger("gpuq")
+
+
+def mount_ok(cfg: Config) -> bool:
+    return cfg.data_marker is None or os.path.exists(os.path.join(cfg.data_dir, cfg.data_marker))
+
+
+def gpu_stats() -> dict:
+    try:
+        import subprocess
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=name,memory.used,memory.total,utilization.gpu",
+             "--format=csv,noheader,nounits"], text=True, timeout=3).strip().split(", ")
+        return {"gpu": out[0], "vram_used_mb": int(out[1]), "vram_total_mb": int(out[2]),
+                "gpu_util": int(out[3])}
+    except Exception:  # no GPU or nvidia-smi unavailable
+        return {}
+
+
+def process(q: JobQueue, models: ModelManager, cfg: Config, d: Delivery) -> None:
+    job = q.get_job(d.job_id)
+    if not job:
+        log.error("job %s has no state hash; dropping", d.job_id)
+        q.ack(d)
+        return
+    if job.get("status") == "cancelled" or q.is_cancel_requested(d.job_id):
+        q.update(d.job_id, status="cancelled", finished_at=now_iso())
+        q.ack(d)
+        return
+
+    params = json.loads(job.get("params") or "{}")
+    q.update(d.job_id, status="running", started_at=now_iso(), progress=0, error="")
+    ctx = JobContext(
+        job_id=d.job_id,
+        params=params,
+        input_path=os.path.join(cfg.data_dir, job["input_key"]) if job.get("input_key") else None,
+        output_dir=os.path.join(cfg.data_dir, "outputs"),
+        report_progress=lambda p: q.update(d.job_id, progress=round(p, 3)),
+        is_cancelled=lambda: q.is_cancel_requested(d.job_id),
+    )
+    try:
+        handler = models.acquire(job["type"], params)
+        result_key = handler.run(ctx)
+        q.update(d.job_id, status="done", progress=1, result_key=result_key,
+                 finished_at=now_iso())
+        q.ack(d)
+    except Cancelled:
+        q.update(d.job_id, status="cancelled", finished_at=now_iso())
+        q.ack(d)
+    except Exception as e:  # noqa: BLE001 - boundary: any handler failure is a job failure
+        log.exception("job %s failed", d.job_id)
+        if "out of memory" in str(e).lower():
+            models.current and models.current.unload()
+            models.current = None
+        q.retry_or_fail(d, job, f"{type(e).__name__}: {e}")
+
+
+def main() -> None:
+    logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    for noisy in ("httpx", "httpx2", "huggingface_hub", "urllib3"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    cfg = Config.from_env()
+    r = redis.Redis.from_url(
+        cfg.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=5,
+        socket_timeout=cfg.block_ms / 1000 + 15,  # must exceed the XREADGROUP BLOCK time
+        health_check_interval=30,
+    )
+    q = JobQueue(r, cfg)
+    q.ensure_groups()
+    models = ModelManager(cfg.idle_unload_s)
+    stop = threading.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+
+    def beat() -> None:
+        while not stop.wait(cfg.heartbeat_s):
+            try:
+                q.heartbeat({
+                    "loaded_model": models.loaded,
+                    "data_mount_ok": mount_ok(cfg),
+                    **gpu_stats(),
+                })
+            except redis.RedisError:
+                log.warning("heartbeat failed")
+
+    threading.Thread(target=beat, daemon=True).start()
+    log.info("worker %s listening on %s", cfg.worker_name, q.streams)
+    warned = False
+    while not stop.is_set():
+        if not mount_ok(cfg):
+            if not warned:
+                log.error("%s missing in %s: NAS not mounted? taking no jobs",
+                          cfg.data_marker, cfg.data_dir)
+                warned = True
+            stop.wait(5)
+            continue
+        if warned:
+            log.info("data directory is available again")
+            warned = False
+        try:
+            d = q.next_delivery()
+            if d is None:
+                models.unload_if_idle()
+                continue
+            process(q, models, cfg, d)
+        except (redis.ConnectionError, redis.TimeoutError):
+            log.warning("redis unavailable, retrying in 5s")
+            stop.wait(5)
+    log.info("shutting down")
+
+
+if __name__ == "__main__":
+    main()

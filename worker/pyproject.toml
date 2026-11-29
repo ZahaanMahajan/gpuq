@@ -1,0 +1,30 @@
+[project]
+name = "gpuq-worker"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["redis>=5.0"]
+
+[project.optional-dependencies]
+whisper = ["faster-whisper>=1.0"]
+dev = ["pytest>=8", "fakeredis>=2.23", "ruff>=0.6"]
+
+[project.scripts]
+gpuq-worker = "gpuq_worker.main:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

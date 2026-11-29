@@ -1,0 +1,14 @@
+{
+  "id": "6f1c1c1e-3b0e-4a39-8d55-0b6f3c1f9a11",
+  "type": "transcribe",
+  "params": { "model": "large-v3-turbo", "language": "auto" },
+  "input_key": "inputs/6f1c1c1e-3b0e-4a39-8d55-0b6f3c1f9a11.wav",
+  "status": "queued",
+  "progress": 0.0,
+  "result_key": null,
+  "error": null,
+  "attempts": 0,
+  "created_at": "2026-11-28T10:00:00Z",
+  "started_at": null,
+  "finished_at": null
+}

@@ -1,0 +1,270 @@
+//! Shared job contract. The Python worker mirrors this in `worker/src/gpuq_worker/contract.py`.
+//! Both sides are tested against `contracts/job.example.json` so drift fails CI.
+
+use std::collections::HashMap;
+
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// Bump on breaking changes to the wire format (also the API path prefix: `/v1`).
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// Redis key helpers, so key names live in exactly one place per language.
+pub mod keys {
+    use super::{JobType, Uuid};
+
+    pub const CONSUMER_GROUP: &str = "gpu-workers";
+    pub const DEAD_LETTER_STREAM: &str = "jobs:dead";
+
+    pub fn stream(t: JobType) -> String {
+        format!("jobs:{}", t.as_str())
+    }
+    pub fn job(id: Uuid) -> String {
+        format!("job:{id}")
+    }
+    pub fn events(id: Uuid) -> String {
+        format!("job:{id}:events")
+    }
+    pub fn worker(name: &str) -> String {
+        format!("worker:{name}")
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JobType {
+    Transcribe,
+    Image,
+    Tts,
+    Music,
+}
+
+impl JobType {
+    pub const ALL: [JobType; 4] = [Self::Transcribe, Self::Image, Self::Tts, Self::Music];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Transcribe => "transcribe",
+            Self::Image => "image",
+            Self::Tts => "tts",
+            Self::Music => "music",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JobStatus {
+    Queued,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+impl JobStatus {
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Done | Self::Failed | Self::Cancelled)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Job {
+    pub id: Uuid,
+    #[serde(rename = "type")]
+    pub job_type: JobType,
+    /// Handler-specific parameters (model, language, prompt, steps, seed ...).
+    pub params: serde_json::Value,
+    pub input_key: Option<String>,
+    pub status: JobStatus,
+    pub progress: f32,
+    pub result_key: Option<String>,
+    pub error: Option<String>,
+    pub attempts: u32,
+    pub created_at: DateTime<Utc>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub finished_at: Option<DateTime<Utc>>,
+}
+
+impl Job {
+    pub fn new(job_type: JobType, params: serde_json::Value, input_key: Option<String>) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            job_type,
+            params,
+            input_key,
+            status: JobStatus::Queued,
+            progress: 0.0,
+            result_key: None,
+            error: None,
+            attempts: 0,
+            created_at: Utc::now(),
+            started_at: None,
+            finished_at: None,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct HashError(pub String);
+
+impl std::fmt::Display for HashError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "invalid job hash: {}", self.0)
+    }
+}
+impl std::error::Error for HashError {}
+
+fn ts(t: DateTime<Utc>) -> String {
+    t.to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+impl Job {
+    /// Fields as stored in the Redis hash `job:{id}`. `None` is stored as an empty string,
+    /// matching what the Python worker writes.
+    pub fn to_hash(&self) -> Vec<(&'static str, String)> {
+        let status = serde_json::to_value(self.status).ok();
+        let kind = serde_json::to_value(self.job_type).ok();
+        vec![
+            ("id", self.id.to_string()),
+            (
+                "type",
+                kind.and_then(|v| v.as_str().map(String::from))
+                    .unwrap_or_default(),
+            ),
+            ("params", self.params.to_string()),
+            ("input_key", self.input_key.clone().unwrap_or_default()),
+            (
+                "status",
+                status
+                    .and_then(|v| v.as_str().map(String::from))
+                    .unwrap_or_default(),
+            ),
+            ("progress", self.progress.to_string()),
+            ("result_key", self.result_key.clone().unwrap_or_default()),
+            ("error", self.error.clone().unwrap_or_default()),
+            ("attempts", self.attempts.to_string()),
+            ("created_at", ts(self.created_at)),
+            ("started_at", self.started_at.map(ts).unwrap_or_default()),
+            ("finished_at", self.finished_at.map(ts).unwrap_or_default()),
+        ]
+    }
+
+    /// Parse a hash written by the API or the worker. The id comes from the key.
+    pub fn from_hash(id: Uuid, h: &HashMap<String, String>) -> Result<Job, HashError> {
+        let get = |k: &str| h.get(k).map(String::as_str).filter(|v| !v.is_empty());
+        let req = |k: &str| get(k).ok_or_else(|| HashError(format!("missing field `{k}`")));
+        let enum_of = |k: &str| -> Result<serde_json::Value, HashError> {
+            Ok(serde_json::Value::String(req(k)?.to_string()))
+        };
+        let time = |k: &str| -> Result<Option<DateTime<Utc>>, HashError> {
+            get(k)
+                .map(|v| {
+                    DateTime::parse_from_rfc3339(v)
+                        .map(|d| d.with_timezone(&Utc))
+                        .map_err(|e| HashError(format!("bad `{k}`: {e}")))
+                })
+                .transpose()
+        };
+        Ok(Job {
+            id,
+            job_type: serde_json::from_value(enum_of("type")?)
+                .map_err(|e| HashError(format!("bad `type`: {e}")))?,
+            params: match get("params") {
+                Some(p) => {
+                    serde_json::from_str(p).map_err(|e| HashError(format!("bad `params`: {e}")))?
+                }
+                None => serde_json::json!({}),
+            },
+            input_key: get("input_key").map(String::from),
+            status: serde_json::from_value(enum_of("status")?)
+                .map_err(|e| HashError(format!("bad `status`: {e}")))?,
+            progress: get("progress").and_then(|v| v.parse().ok()).unwrap_or(0.0),
+            result_key: get("result_key").map(String::from),
+            error: get("error").map(String::from),
+            attempts: get("attempts").and_then(|v| v.parse().ok()).unwrap_or(0),
+            created_at: time("created_at")?
+                .ok_or_else(|| HashError("missing field `created_at`".into()))?,
+            started_at: time("started_at")?,
+            finished_at: time("finished_at")?,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn contract_example_parses_and_roundtrips() {
+        let raw = include_str!("../../../contracts/job.example.json");
+        let job: Job = serde_json::from_str(raw).expect("contract example must parse");
+        assert_eq!(job.job_type, JobType::Transcribe);
+        assert_eq!(job.status, JobStatus::Queued);
+        let again: Job = serde_json::from_str(&serde_json::to_string(&job).unwrap()).unwrap();
+        assert_eq!(job, again);
+    }
+
+    #[test]
+    fn stream_names_are_stable() {
+        assert_eq!(keys::stream(JobType::Transcribe), "jobs:transcribe");
+        assert_eq!(keys::stream(JobType::Tts), "jobs:tts");
+    }
+
+    #[test]
+    fn terminal_states() {
+        assert!(JobStatus::Done.is_terminal());
+        assert!(!JobStatus::Running.is_terminal());
+    }
+
+    #[test]
+    fn hash_roundtrip() {
+        let job = Job::new(
+            JobType::Transcribe,
+            serde_json::json!({"model": "x"}),
+            Some("inputs/a.wav".into()),
+        );
+        let map: HashMap<String, String> = job
+            .to_hash()
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect();
+        let back = Job::from_hash(job.id, &map).unwrap();
+        assert_eq!(back.job_type, job.job_type);
+        assert_eq!(back.params, job.params);
+        assert_eq!(back.input_key, job.input_key);
+        assert_eq!(back.status, JobStatus::Queued);
+    }
+
+    #[test]
+    fn parses_hash_as_the_worker_writes_it() {
+        // Mirrors scripts/enqueue_test_job.py followed by worker updates (empty strings for None).
+        let h: HashMap<String, String> = [
+            ("type", "transcribe"),
+            ("status", "done"),
+            ("progress", "1"),
+            ("attempts", "0"),
+            ("input_key", "inputs/demo.wav"),
+            ("params", "{\"model\": \"large-v3-turbo\"}"),
+            ("created_at", "2026-11-28T16:54:30Z"),
+            ("started_at", "2026-11-28T16:54:30Z"),
+            ("finished_at", "2026-11-28T16:54:31Z"),
+            ("error", ""),
+            ("result_key", "outputs/x.json"),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let job = Job::from_hash(Uuid::nil(), &h).unwrap();
+        assert_eq!(job.status, JobStatus::Done);
+        assert_eq!(job.error, None);
+        assert!(job.finished_at.is_some());
+    }
+
+    #[test]
+    fn rejects_hash_without_type() {
+        let h = HashMap::new();
+        assert!(Job::from_hash(Uuid::nil(), &h).is_err());
+    }
+}

@@ -1,0 +1,24 @@
+services:
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - hf-cache:/models          # model weights survive container rebuilds
+      - ${DATA_DIR_HOST:-./data}:/data   # NFS mount of the NAS share, or a local dir for dev
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  redis:                           # local dev only:  docker compose --profile dev up
+    profiles: [dev]
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+
+volumes:
+  hf-cache:

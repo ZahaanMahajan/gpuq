@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: gpuq-api, namespace: gpuq }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: gpuq-api } }
+  template:
+    metadata: { labels: { app: gpuq-api } }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # uid 1000 = the worker container's uid, so files written by the API (uploads) and by the
+        # worker (results) have the same owner on the NAS.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: ghcr.io/CHANGE_ME/gpuq-api:latest   # set via `make deploy-api IMAGE=...`
+          imagePullPolicy: Always
+          env:
+            - name: REDIS_PASSWORD            # must be defined before REDIS_URL uses it
+              valueFrom: { secretKeyRef: { name: redis-auth, key: password } }
+            - name: REDIS_URL                 # password must be URL-safe (use `openssl rand -hex`)
+              value: redis://:$(REDIS_PASSWORD)@redis:6379/0
+            - name: API_TOKEN
+              valueFrom: { secretKeyRef: { name: gpuq-api, key: token } }
+            - { name: DATA_DIR, value: /data }
+            - { name: MAX_UPLOAD_BYTES, value: "2147483648" }   # 2 GiB
+            - { name: RUST_LOG, value: "gpuq_api=info,tower_http=info" }
+          ports: [{ containerPort: 8080, name: http }]
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          volumeMounts: [{ name: data, mountPath: /data }]
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: gpuq-data }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gpuq-api, namespace: gpuq }
+spec:
+  selector: { app: gpuq-api }
+  ports: [{ port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gpuq-api
+  namespace: gpuq
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: gpuq.home.arpa            # CHANGE to your hostname (it resolves to Traefik, 192.168.29.240)
+      http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: gpuq-api, port: { number: 80 } } } }

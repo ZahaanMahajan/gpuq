@@ -1,0 +1,2 @@
+# Copy to local.mk (git-ignored) and adjust. `make api-deploy` reads it.
+IMAGE_REPO = ghcr.io/zahaanmahajan/gpuq-api

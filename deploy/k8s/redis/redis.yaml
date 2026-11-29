@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: redis, namespace: gpuq }
+spec:
+  serviceName: redis
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 999, fsGroup: 999 }
+      initContainers:
+        - name: fix-perms          # fresh NFS volumes are root-owned; fsGroup is ignored on NFS
+          image: busybox:1.37
+          command: ["sh", "-c", "chown -R 999:999 /data"]
+          securityContext: { runAsUser: 0, runAsNonRoot: false }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          args: ["--appendonly", "yes", "--appendfsync", "everysec",
+                 "--requirepass", "$(REDIS_PASSWORD)"]
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: redis-auth, key: password } }
+          ports: [{ containerPort: 6379, name: redis }]
+          readinessProbe:
+            exec: { command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"] }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 6379 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        # NFS class from this homelab. Local SSD would be better for Redis AOF (revisit in Phase 7).
+        storageClassName: cocktail-nfs-storage
+        resources: { requests: { storage: 2Gi } }
+---
+# In-cluster access for the API (Phase 2)
+apiVersion: v1
+kind: Service
+metadata: { name: redis, namespace: gpuq }
+spec:
+  selector: { app: redis }
+  ports: [{ port: 6379, targetPort: redis }]
+---
+# LAN access for the GPU worker on the PC. NodePort because the MetalLB pool has no free IP.
+# Connect to <any node IP>:30379. The Redis password is the only protection: keep it long and random.
+apiVersion: v1
+kind: Service
+metadata: { name: redis-lan, namespace: gpuq }
+spec:
+  type: NodePort
+  selector: { app: redis }
+  ports: [{ port: 6379, targetPort: redis, nodePort: 30379 }]
