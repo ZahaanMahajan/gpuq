@@ -178,6 +178,15 @@ async fn rejects_bad_input() {
     )
     .await;
     assert_eq!(st, StatusCode::BAD_REQUEST, "params must be an object");
+    for bad in [
+        json!({"type": "image", "params": {"prompt": ""}}),
+        json!({"type": "image", "params": {"prompt": "a cat", "width": 4096}}),
+        json!({"type": "tts", "params": {"text": ""}}),
+        json!({"type": "music", "params": {"prompt": "jazz", "duration": 99}}),
+    ] {
+        let (st, _) = call(&app, "POST", "/v1/jobs", Some(bad), true).await;
+        assert_eq!(st, StatusCode::BAD_REQUEST);
+    }
     let (st, _) = call(
         &app,
         "POST",
@@ -208,6 +217,66 @@ async fn cancel_queued_then_conflict() {
 
     let (st, _) = call(&app, "DELETE", &format!("/v1/jobs/{id}"), None, true).await;
     assert_eq!(st, StatusCode::CONFLICT);
+
+    // Purge terminal job removes it from Redis (and leaves a 404).
+    let (st, body) = call(
+        &app,
+        "DELETE",
+        &format!("/v1/jobs/{id}?purge=true&files=true"),
+        None,
+        true,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    let del: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(del["purged"], true);
+    assert_eq!(del["files_deleted"], true);
+    let (st, _) = call(&app, "GET", &format!("/v1/jobs/{id}"), None, true).await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn terminate_running_and_bulk_delete_terminal_jobs() {
+    let (app, mut r, _) = app_or_skip!();
+    let (_, body) = call(
+        &app,
+        "POST",
+        "/v1/jobs",
+        Some(json!({"type": "tts", "params": {"text": "hello"}})),
+        true,
+    )
+    .await;
+    let id = serde_json::from_str::<Value>(&body).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Simulate worker starting it.
+    let _: () = redis::cmd("HSET")
+        .arg(format!("job:{id}"))
+        .arg("status")
+        .arg("running")
+        .query_async(&mut r)
+        .await
+        .unwrap();
+
+    let (st, body) = call(
+        &app,
+        "DELETE",
+        &format!("/v1/jobs/{id}?terminate=true"),
+        None,
+        true,
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["status"],
+        "cancelled"
+    );
+
+    let (st, body) = call(&app, "DELETE", "/v1/jobs?scope=cancelled", None, true).await;
+    assert_eq!(st, StatusCode::OK, "{body}");
+    assert!(serde_json::from_str::<Value>(&body).unwrap()["deleted"].as_u64().unwrap() >= 1);
 }
 
 #[tokio::test]
@@ -409,4 +478,51 @@ async fn stale_upload_temp_files_are_swept() {
     let removed = gpuq_api::cleanup_stale_uploads(&dir, std::time::Duration::from_secs(3600)).await;
     assert_eq!(removed, 1);
     assert!(!old.exists() && fresh.exists() && real.exists());
+}
+
+#[tokio::test]
+async fn metrics_and_sse_anti_buffering_headers_work() {
+    let (app, mut r, _) = app_or_skip!();
+    let _: () = redis::cmd("SET")
+        .arg("worker:fedora")
+        .arg(concat!(
+            r#"{"gpu":"RTX 4070 Ti","vram_used_mb":1024,"#,
+            r#""vram_total_mb":12282,"gpu_util":50,"data_mount_ok":true}"#,
+        ))
+        .query_async(&mut r)
+        .await
+        .unwrap();
+
+    let (st, created) = call(
+        &app,
+        "POST",
+        "/v1/jobs",
+        Some(json!({"type": "tts", "params": {"text": "hello metrics"}})),
+        true,
+    )
+    .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let id = serde_json::from_str::<Value>(&created).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let sse_req = Request::builder()
+        .method("GET")
+        .uri(format!("/v1/jobs/{id}/events"))
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let sse_resp = app.clone().oneshot(sse_req).await.unwrap();
+    assert_eq!(sse_resp.status(), StatusCode::OK);
+    assert_eq!(sse_resp.headers().get("x-accel-buffering").unwrap(), "no");
+
+    let (st, body) = call(&app, "GET", "/metrics", None, false).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(body.contains(concat!(
+        "gpuq_http_requests_total",
+        "{method=\"POST\",path=\"/v1/jobs\",status=\"201\"} 1",
+    )));
+    assert!(body.contains("gpuq_queue_depth{type=\"tts\"} 1"));
+    assert!(body.contains("gpuq_worker_online 1"));
 }

@@ -24,7 +24,16 @@ class ModelManager:
             self.current = None
         if self.current is None:
             self.current = get_handler_class(job_type)()
-        self.current.load(params)
+        try:
+            self.current.load(params)
+        except Exception:
+            # Never leave a half-initialized handler resident in VRAM.
+            try:
+                self.current.unload()
+            except Exception:
+                pass
+            self.current = None
+            raise
         self.last_used = time.monotonic()
         return self.current
 
@@ -36,4 +45,8 @@ class ModelManager:
 
     @property
     def loaded(self) -> str | None:
-        return self.current.job_type if self.current else None
+        if self.current is None:
+            return None
+        if self.current.model_name:
+            return f"{self.current.job_type}:{self.current.model_name}"
+        return self.current.job_type

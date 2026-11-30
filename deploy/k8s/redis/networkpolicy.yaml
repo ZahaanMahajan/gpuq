@@ -1,0 +1,26 @@
+# Restricts Redis (TCP/6379) to gpuq-api pods and the worker PC (`192.168.29.146/32`).
+# Note on Kubernetes NodePort SNAT:
+# - Default `externalTrafficPolicy: Cluster` SNATs cross-node NodePort traffic to a cluster node IP.
+# - To restrict `NodePort 30379` at the packet level BEFORE kube-proxy SNAT, also lock down port
+#   30379 on each cluster node (example nftables/firewalld rule in docs/OPERATIONS.md), or set
+#   `externalTrafficPolicy: Local` on `Service/redis-lan` if the worker connects to redis's node IP.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-allow-api-and-worker
+  namespace: gpuq
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gpuq-api
+        - ipBlock:
+            cidr: 192.168.29.146/32
+      ports:
+        - protocol: TCP
+          port: 6379

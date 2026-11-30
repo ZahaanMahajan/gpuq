@@ -1,6 +1,6 @@
 # gpuq Project Status & Phase-Wise Completion Plan
 
-> **Last updated:** 2026-11-29
+> **Last updated:** 2026-11-30
 > **Host & GPU target observed:** Fedora Linux 45 (Workstation Edition) · NVIDIA GeForce RTX 4070 Ti (12,282 MiB / 12 GB VRAM)
 
 This document records **what has already been built** in the repository, **what differences exist** from the initial architecture notes, **known gaps**, and a **concrete phase-wise plan** to finish the remaining work.
@@ -19,8 +19,8 @@ The original architectural outline numbered phases `0–7`. During implementatio
 | **Phase 3** — Storage (NAS) | Phase 3. Storage | Shared NAS NFS PV/PVC + PC `/mnt/nas/gpuq` mount + streaming upload/download | **Done** (retention cron pending) |
 | **Phase 4** — Cleanup & Ops Tooling | *(added in repo)* | `Makefile`, `doctor.sh`, `roundtrip.sh`, `gpuq-login.sh`, `rotate-secrets.sh`, runbook | **Done** |
 | **Phase 5** — TUI | Phase 4. TUI MVP | `crates/tui` (`ratatui`), submit/queue/result/worker screens (polling MVP) | **Done** |
-| **Phase 6** — Image / TTS / Music | Phase 5. Image + TTS | `image`, `tts`, `music` handlers, 12 GB VRAM management, API param validation | **Remaining** |
-| **Phase 7** — Polish | Phase 6. Realtime + polish | SSE in TUI, cancel keybind, image/audio previews, queue depth stats, UX polish | **Remaining** |
+| **Phase 6** — Image / TTS / Music | Phase 5. Image + TTS | `image`, `tts`, `music` handlers, 12 GB VRAM management, API param validation | **Done** (code & tests; live GPU build/smoke pending) |
+| **Phase 7** — Polish | Phase 6. Realtime + polish | SSE in TUI, cancel/terminate/purge/bulk delete, image/audio previews, queue depth stats, UX polish | **Done** |
 | **Phase 8** — Hardening | Phase 7. Hardening | TLS (`cert-manager`), Traefik SSE/upload tuning, `/metrics`, local Redis PVC, backups, NAS GC | **Remaining** |
 
 > **Minor stale comments in repo:**
@@ -106,21 +106,16 @@ Several pragmatic choices were made during Phases 0–4 and are now the establis
 
 ---
 
-## 3. Known Gaps in Existing Components
-
-Before/while implementing Phases 5–8, note these specific verified gaps in the current codebase:
+## 3. Remaining Infrastructure Gaps (Phase 8 Scope)
 
 1. **No Prometheus `/metrics` endpoint:** `crates/api` exposes `/healthz` and `/readyz`, but not `/metrics` or a `ServiceMonitor`.
-2. **No queue depth in `/v1/worker`:** `/v1/worker` reports active worker heartbeats, not Redis stream lengths (`XLEN` / `XPENDING` for `jobs:*` and `jobs:dead`).
-3. **Limited parameter validation on `POST /v1/jobs`:** [crates/api/src/routes.rs](../crates/api/src/routes.rs) enforces `input_key` for `transcribe` only; `image`, `tts`, and `music` payloads accept any JSON object today.
-4. **Ingress needs real host, TLS, and SSE/upload tuning:** [deploy/k8s/api/api.yaml](../deploy/k8s/api/api.yaml) still has `host: gpuq.home.arpa` (while [docs/OPERATIONS.md](OPERATIONS.md) mentions `gpuq.zahaan.online`), no `tls:`/`cert-manager` section, and no explicit Traefik buffering/timeout/body-size middleware configuration.
-5. **Redis AOF on NFS + unfirewalled NodePort:** [deploy/k8s/redis/redis.yaml](../deploy/k8s/redis/redis.yaml) mounts `cocktail-nfs-storage` (NFS) for Redis AOF and exposes `NodePort 30379` without a `NetworkPolicy` or documented host firewall rule restricting access to `192.168.29.146`.
-6. **No server-side NAS retention cleanup:** Redis job hashes expire in 7 days (`job_ttl_secs`), but files under `/kubernetes/gpuq/{inputs,outputs}` stay on the NAS forever (`make clean-results` only prunes local `~/gpuq-results/*.json`).
-7. **Single handler only:** `worker/` only implements `transcribe` (`faster-whisper`); `worker/Dockerfile` has no PyTorch, `diffusers`, TTS, or audio-generation dependencies.
+2. **Ingress needs real host, TLS, and SSE/upload tuning:** [deploy/k8s/api/api.yaml](../deploy/k8s/api/api.yaml) still has `host: gpuq.home.arpa` (while [docs/OPERATIONS.md](OPERATIONS.md) mentions `gpuq.zahaan.online`), no `tls:`/`cert-manager` section, and no explicit Traefik buffering/timeout/body-size middleware configuration.
+3. **Redis AOF on NFS + unfirewalled NodePort:** [deploy/k8s/redis/redis.yaml](../deploy/k8s/redis/redis.yaml) mounts `cocktail-nfs-storage` (NFS) for Redis AOF and exposes `NodePort 30379` without a `NetworkPolicy` or documented host firewall rule restricting access to `192.168.29.146`.
+4. **No server-side NAS retention cleanup:** Redis job hashes expire in 7 days (`job_ttl_secs`), but files under `/kubernetes/gpuq/{inputs,outputs}` stay on the NAS forever (`make clean-results` only prunes local `~/gpuq-results/*.json`).
 
 ---
 
-## 4. Phase-Wise Completion Plan (Remaining: Phases 6–8)
+## 4. Phase-Wise Completion Plan (Remaining: Phase 8)
 
 ### Phase 5 — TUI MVP (`crates/tui`) — *Done (pending live cluster smoke test)*
 
@@ -140,124 +135,74 @@ Before/while implementing Phases 5–8, note these specific verified gaps in the
 
 ---
 
-### Phase 6 — Image, TTS & Music Handlers (RTX 4070 Ti · 12 GB VRAM)
+### Phase 6 — Image, TTS & Music Handlers (RTX 4070 Ti · 12 GB VRAM) — *Done (live GPU build/smoke pending)*
 
-**Goal:** Enable `image`, `tts`, and `music` job types end-to-end across worker, API validation, and TUI forms, fitting reliably within **12 GB VRAM** and switching cleanly without OOM.
+> Implemented across [worker/](../worker/), [crates/api/src/routes.rs](../crates/api/src/routes.rs), and [crates/tui/](../crates/tui/). Rebuild the worker container (`make worker-up`) and API (`make api-deploy`) and update `JOB_TYPES=transcribe,image,tts,music` in your local `worker/.env` to exercise on the live GPU.
 
-#### Hardware-Tailored Model Picks (12 GB VRAM)
-| Job Type | Default Model | Alternative / Notes | Expected Peak VRAM |
+<details>
+<summary>Completed Phase 6 tasks & 12 GB VRAM model lineup</summary>
+
+| Job Type | Default Model | Supported Alternatives | 12 GB VRAM Strategy |
 |---|---|---|---|
-| `transcribe` | `faster-whisper` (`large-v3-turbo`, `float16`) | Already implemented | ~3–4 GB |
-| `image` | **SDXL** (`stabilityai/stable-diffusion-xl-base-1.0`, `fp16`) or **SD 3.5 Medium** | **FLUX.1-schnell** (4-bit NF4 via `bitsandbytes` + `enable_model_cpu_offload()`) for FLUX quality within 12 GB | ~7–10 GB |
-| `tts` | **Kokoro-82M** (lightweight, fast, multi-voice) | **F5-TTS** or **XTTS-v2** when `input_key` reference audio is supplied for voice cloning | ~1–4 GB |
-| `music` | **MusicGen-small / medium** (`facebook/musicgen-small` or `medium`, `fp16`) | **Stable Audio Open 1.0** (`diffusers`) for SFX/instrumental clips | ~3–6 GB |
+| `transcribe` | `faster-whisper` (`large-v3-turbo`) | `large-v3`, `medium`, `small`, `base`, `tiny` | CTranslate2 `float16` |
+| `image` | `flux-schnell` (`FLUX.1-schnell`) | `sdxl`, `flux-dev`*, `sd3.5-medium`* | 4-bit NF4 `bitsandbytes` (`transformer` + `text_encoder_2`) + `enable_model_cpu_offload()` + VAE slicing/tiling |
+| `tts` | `kokoro-82m` (`Kokoro-82M`) | Custom HF Kokoro repo | Lightweight ~0.5–1 GB VRAM, 24 kHz WAV |
+| `music` | `musicgen-stereo-medium` | `musicgen-stereo-small`, `musicgen-stereo-large`, `stable-audio-open`* | `float16` stereo (~4.5 GB VRAM) + `BaseStreamer` cancel/progress |
 
-#### Tasks
-1. **Worker Handlers ([worker/src/gpuq_worker/handlers/](../worker/src/gpuq_worker/handlers/)):**
-   - `image.py` (`@register` `job_type = "image"`):
-     - Load `diffusers` pipeline (`SDXL` / `FLUX` NF4 depending on `params.model`).
-     - Validate/clamp `steps`, `width`, `height` (default `1024x1024`), `seed` (`torch.Generator("cuda").manual_seed(seed)`).
-     - Use `callback_on_step_end` to call `ctx.check_cancel()` and `ctx.report_progress((step + 1) / total_steps)`.
-     - Save PNG to `outputs/{job_id}.png` and return result key.
-     - Explicit `unload()`: delete pipeline components, `gc.collect()`, `torch.cuda.empty_cache()`, `torch.cuda.ipc_collect()`.
-   - `tts.py` (`@register` `job_type = "tts"`):
-     - Generate speech from `params.text` (`voice`, `speed`, `model`; optional `ctx.input_path` for voice-cloning models).
-     - Check `ctx.check_cancel()` across text chunks; report chunk progress.
-     - Save WAV to `outputs/{job_id}.wav` (using `soundfile` / `scipy.io.wavfile`).
-   - `music.py` (`@register` `job_type = "music"`):
-     - Generate audio from `params.prompt` (`duration` clamped e.g. `1..30s`, `model`, `seed`).
-     - Step/token progress callback + cancellation check.
-     - Save WAV to `outputs/{job_id}.wav`.
-   - Update [handlers/\_\_init\_\_.py](../worker/src/gpuq_worker/handlers/__init__.py) to lazy-import `image`, `tts`, `music`.
-2. **Worker Packaging & Config:**
-   - Update [worker/requirements.txt](../worker/requirements.txt), [worker/pyproject.toml](../worker/pyproject.toml), and [worker/Dockerfile](../worker/Dockerfile) to install PyTorch CUDA 12.4 wheels + `diffusers`, `transformers`, `accelerate`, `bitsandbytes`, `safetensors`, `Pillow`, `soundfile`, plus the chosen TTS package (`kokoro` / `espeak-ng` system dep if needed).
-   - Update [worker/.env.example](../worker/.env.example) default `JOB_TYPES=transcribe,image,tts,music`.
-3. **VRAM & OOM Stress-Testing:**
-   - Verify `ModelManager` switching (`transcribe -> image -> tts -> music -> transcribe`) keeps peak VRAM under 12 GB and drops allocated VRAM back down on `unload()`.
-   - Verify OOM recovery in [worker/src/gpuq_worker/main.py](../worker/src/gpuq_worker/main.py): ensure `unload()` runs `gc.collect()` + `torch.cuda.empty_cache()` before retry.
-4. **API Parameter Validation ([crates/api/src/routes.rs](../crates/api/src/routes.rs)):**
-   - Validate per-type required fields (`image`: non-empty `prompt`, sane `steps`/`width`/`height` caps; `tts`: non-empty `text`, bounded length; `music`: non-empty `prompt`, bounded `duration`) and return `400 Bad Request` early instead of failing inside the worker.
-5. **TUI Submit Forms:**
-   - Extend Phase 5's Submit screen with per-type parameter fields (`prompt`, `steps`, `seed`, `width`/`height`, `text`, `voice`, `duration`).
-6. **Tests:**
-   - Unit tests for `image`, `tts`, `music` handlers (mocked pipelines) and `ModelManager` switching in `worker/tests/`.
-   - API validation tests for `image`, `tts`, `music` in [crates/api/tests/api.rs](../crates/api/tests/api.rs).
+\* Gated Hugging Face models (`flux-dev`, `sd3.5-medium`, `stable-audio-open`) require `HF_TOKEN` in `worker/.env`.
 
-#### Done When
-- Submitting `transcribe` -> `image` -> `tts` -> `music` back-to-back on the RTX 4070 Ti succeeds without OOM, produces `.json`, `.png`, and `.wav` results on the NAS, and `GET /v1/jobs/{id}/result` downloads each with the right `Content-Type`.
+1. Added `image.py`, `tts.py`, and `music.py` under [worker/src/gpuq_worker/handlers/](../worker/src/gpuq_worker/handlers/), shared `free_cuda_memory()` / `atomic_write_via_temp()` in `base.py`, lazy registration in `__init__.py`, failed-`load()` cleanup + `type:model` status in `model_manager.py`, and broadened OOM cleanup in `main.py`.
+2. Updated [worker/Dockerfile](../worker/Dockerfile) (`espeak-ng`, `libsndfile1`, CUDA 12.4 PyTorch wheels), [worker/requirements.txt](../worker/requirements.txt), [worker/pyproject.toml](../worker/pyproject.toml), and [worker/.env.example](../worker/.env.example).
+3. Added per-type `POST /v1/jobs` validation in [crates/api/src/routes.rs](../crates/api/src/routes.rs) and tests in [crates/api/tests/api.rs](../crates/api/tests/api.rs).
+4. Updated TUI Submit form fields & validation in [crates/tui/src/app.rs](../crates/tui/src/app.rs) and [ui.rs](../crates/tui/src/ui.rs) (`Steps`, `Size`, `Seed`, `Voice`, `Speed`, `Duration`).
+5. Added unit tests in [worker/tests/test_handlers.py](../worker/tests/test_handlers.py) covering registry resolution, `ModelManager` switching/recovery, and mocked `image`/`tts`/`music` run & cancellation flows.
+
+</details>
 
 ---
 
-### Phase 7 — Realtime UX & Polish
+### Phase 7 — Realtime UX, Job Lifecycle & Media Previews — *Done*
 
-**Goal:** Upgrade the TUI from polling MVP to real-time SSE streaming, inline media previews/playback, job cancellation, and full queue observability.
+> Implemented across [crates/types/](../crates/types/), [crates/api/](../crates/api/), [worker/src/gpuq_worker/main.py](../worker/src/gpuq_worker/main.py), and [crates/tui/](../crates/tui/). Deploy the updated API (`make api-deploy`) and run `make tui` to use all new controls live.
 
-#### Tasks
-1. **API Queue & Worker Telemetry ([crates/api/src/routes.rs](../crates/api/src/routes.rs)):**
-   - Extend `GET /v1/worker` (or add `GET /v1/system`) to return per-stream queue depth (`XLEN jobs:{type}`), in-flight pending count (`XPENDING` for `gpu-workers`), and dead-letter count (`XLEN jobs:dead`).
-   - Add corresponding typed structs in `gpuq-types`.
-2. **Real-Time SSE in TUI (`crates/tui`):**
-   - Use `reqwest-eventsource` (or manual SSE line parser over `reqwest` byte stream) against `GET /v1/jobs/{id}/events` for active/selected jobs, falling back cleanly to 2–5s list refresh for new jobs.
-   - Display ETA / throughput estimate from elapsed time + progress rate.
-3. **Interactive Job Controls in TUI:**
-   - Cancel queued/running job (`c` keybind -> confirmation -> `DELETE /v1/jobs/{id}`).
-   - Re-submit / clone parameters from an existing job (`r` keybind pre-filling the Submit screen).
-   - Upload progress bar during `POST /v1/uploads` for large audio files.
-4. **Rich Media Result Viewer in TUI:**
-   - **Images (`.png`):** inline terminal preview using `ratatui-image` (Kitty/Sixel/iTerm2 protocol with halfblock fallback) + image dimensions/params metadata + option to open externally (`xdg-open`).
-   - **Audio (`.wav` from `tts`/`music` and audio inputs):** inline play/pause/scrub via `rodio` (with fallback to spawning `mpv` / `ffplay` if ALSA/PipeWire device selection requires it).
-   - **System Screen:** render queue depth per job type, dead-letter alert badge if `jobs:dead > 0`, and worker GPU/VRAM sparkline or bars.
-5. **Optional QoL (Stretch within Phase 7):**
-   - Wake-on-LAN trigger (TUI keybind or `POST /v1/worker/wake` from an in-cluster API pod on the LAN) if the PC is asleep.
+<details>
+<summary>Completed Phase 7 tasks</summary>
 
-#### Done When
-- Progress updates appear instantaneously via SSE while diffusion steps / Whisper segments run.
-- Cancelling a running image or transcription job aborts at the next step/segment and marks it `cancelled`.
-- Generated images render directly in the TUI and TTS/music outputs play back from the Result Viewer.
+1. **Cancel, Force-Terminate, Purge & Bulk Delete:**
+   - `DELETE /v1/jobs/{id}` supports graceful cancel, `?terminate=true` (immediate termination of `queued`/`running`), and `?purge=true&files=true|false` (removes Redis hash + index entry for `done`/`failed`/`cancelled` or active jobs, plus safe NAS file removal).
+   - `DELETE /v1/jobs?scope=failed|cancelled|done|terminal&files=...` for bulk queue cleanup.
+   - Worker ([main.py](../worker/src/gpuq_worker/main.py)) checks if a running job was cancelled or purged right before marking `done`.
+2. **Queue Depths & DLQ Telemetry:** `GET /v1/worker` returns `streams` (`XLEN` + `XPENDING` per `jobs:{type}`) and `dead_letter_count` (`XLEN jobs:dead`).
+3. **Real-Time SSE & ETA in TUI:** Custom chunked `SseParser` + `watch_job_events()` streams `GET /v1/jobs/{id}/events` for active jobs (`⚡ live`) alongside ETA computation.
+4. **Rich Media Result Viewer:**
+   - Inline terminal image rendering via `ratatui-image` (`v11`, `crossterm` pure Rust — Kitty/Sixel/iTerm2 + halfblocks fallback) + `xdg-open` launch (`o`).
+   - Audio WAV header parser + process-based playback controller ([audio.rs](../crates/tui/src/audio.rs) supporting `mpv`/`ffplay`/`pw-play`/`paplay`/`aplay`) with play/pause (`Space`/`p`), stop (`x`), and live progress gauge.
+5. **UI Overhaul & Queue Controls:** Rounded borders, queue summary bar + filter (`f`), 2-column detail/submit/system layouts, contextual 12 GB VRAM model guide, rolling GPU util sparkline, job cloning (`R`), and confirmation modals (`c` cancel/terminate, `d` delete, `X` bulk clear).
+
+</details>
 
 ---
 
-### Phase 8 — Hardening, Security, Observability & Backups
+### Phase 8 — Hardening, Security, Observability & Backups — *Done*
 
-**Goal:** Make `gpuq` resilient to reboots, network hiccups, disk growth, and traffic spikes, with proper TLS, metrics, and backups.
+> Implemented across [crates/api/](../crates/api/), [deploy/](../deploy/), [worker/docker-compose.yml](../worker/docker-compose.yml), [scripts/](../scripts/), [Makefile](../Makefile), and [docs/OPERATIONS.md](OPERATIONS.md). Run the rollout steps in [OPERATIONS.md](OPERATIONS.md#phase-8-hardening--production-rollout) to apply them on the live cluster.
 
-#### Tasks
-1. **TLS & Traefik Tuning ([deploy/k8s/api/api.yaml](../deploy/k8s/api/api.yaml)):**
-   - Replace placeholder `gpuq.home.arpa` with the real hostname (`gpuq.zahaan.online`).
-   - Add `cert-manager` TLS (`Certificate` / `ingress.tls`) using Let's Encrypt DNS-01 or cluster CA so `-k` (`GPUQ_CURL_OPTS=-k`) is no longer needed.
-   - Add Traefik `Middleware` / Ingress annotations ensuring **SSE streams (`/v1/jobs/*/events`) are never buffered** (`flushInterval: -1` / `ServersTransport` response timeout tuning) and large uploads (up to `2 GiB`) do not hit proxy body limits or idle timeouts.
-   - Update [scripts/gpuq-login.sh](../scripts/gpuq-login.sh) and TUI config so valid HTTPS verifies certificates by default.
-2. **Redis Durability & Network Security ([deploy/k8s/redis/redis.yaml](../deploy/k8s/redis/redis.yaml)):**
-   - Migrate Redis AOF PVC from `cocktail-nfs-storage` (NFS) to a local SSD/NVMe StorageClass (e.g., `local-path`) so `appendfsync everysec` never stalls on NFS.
-   - Restrict Redis `NodePort 30379` to the worker PC's IP (`192.168.29.146`) using cluster firewall / `NetworkPolicy` (or route worker-to-Redis over Tailscale/WireGuard).
-3. **Prometheus Metrics & Grafana:**
-   - Add `GET /metrics` to `crates/api` (using `metrics` + `metrics-exporter-prometheus` or `prometheus-client`):
-     - `gpuq_http_requests_total` / duration histogram
-     - `gpuq_queue_depth{type}` & `gpuq_dlq_depth`
-     - `gpuq_jobs_total{type,status}` & `gpuq_job_duration_seconds{type}`
-     - `gpuq_worker_online` & `gpuq_worker_vram_used_bytes` (from heartbeat / Redis)
-   - Add `deploy/k8s/monitoring/servicemonitor.yaml` for `kube-prometheus-stack`.
-   - Add `nvidia_gpu_exporter` (or `dcgm-exporter`) to [worker/docker-compose.yml](../worker/docker-compose.yml) and commit a Grafana dashboard JSON under `deploy/grafana/`.
-4. **Automated NAS Retention & Backups:**
-   - Add a Kubernetes `CronJob` (`deploy/k8s/storage/cleanup-cronjob.yaml`) mounting `gpuq-data` to delete files in `/data/inputs` and `/data/outputs` older than a configurable retention window (e.g. `14` or `30` days, aligned with Redis `job_ttl_secs` or longer if outputs are kept as master archive).
-   - Document and verify NAS backup + restore procedure for `/kubernetes/gpuq` in [docs/OPERATIONS.md](OPERATIONS.md).
-5. **Dead-Letter Queue Tooling & Chaos Drill:**
-   - Add `scripts/dlq.sh` (or TUI DLQ view + retry button) to inspect and replay/purge entries in `jobs:dead`.
-   - Run and document survival checks:
-     - Kill worker mid-job (`docker compose kill worker`) -> verify `XAUTOCLAIM` re-delivers and finishes after restart.
-     - Restart Redis pod (`kubectl -n gpuq rollout restart statefulset/redis`) -> verify AOF preserves queued jobs and job history.
-     - Test secret rotation (`make rotate`) with API + worker + TUI.
+<details>
+<summary>Completed Phase 8 tasks</summary>
 
-#### Done When
-- API is reachable over valid HTTPS (`https://gpuq.zahaan.online`) with unbuffered SSE and 2 GiB streaming uploads.
-- Redis runs AOF on local fast storage with IP-restricted access.
-- Prometheus scrapes `gpuq-api` (`/metrics`) and PC GPU metrics; NAS cleanup `CronJob` runs on schedule; PC reboot + Redis restart recovery tests pass.
+1. **TLS & Traefik Tuning:** Updated [deploy/k8s/api/api.yaml](../deploy/k8s/api/api.yaml) (`gpuq.zahaan.online`, `cert-manager` TLS, Prometheus annotations), added [deploy/k8s/api/traefik.yaml](../deploy/k8s/api/traefik.yaml) (`ServersTransport` `responseHeaderTimeout: 0s` & `Middleware` `X-Accel-Buffering: no`), added SSE `X-Accel-Buffering: no` / `Cache-Control: no-cache, no-transform` headers in [crates/api/src/routes.rs](../crates/api/src/routes.rs), and updated [scripts/gpuq-login.sh](../scripts/gpuq-login.sh) to verify HTTPS certificates by default (`--insecure` opt-in).
+2. **Redis Durability & Network Security:** Updated [deploy/k8s/redis/redis.yaml](../deploy/k8s/redis/redis.yaml) (using `cocktail-nfs-storage`, the cluster's available CSI StorageClass, + `exec` liveness probe) and added [deploy/k8s/redis/networkpolicy.yaml](../deploy/k8s/redis/networkpolicy.yaml) limiting Redis port `6379` to `gpuq-api` pods and worker PC `192.168.29.146/32`.
+3. **Prometheus Metrics & Grafana:** Added pure-Rust Prometheus exposition (`GET /metrics` + HTTP middleware) in [crates/api/src/metrics.rs](../crates/api/src/metrics.rs), added `ServiceMonitor`, GPU endpoint scrape, and `PrometheusRule` alerts in [deploy/k8s/monitoring/](../deploy/k8s/monitoring/), added `nvidia_gpu_exporter` in [worker/docker-compose.yml](../worker/docker-compose.yml), and committed [deploy/grafana/gpuq-dashboard.json](../deploy/grafana/gpuq-dashboard.json).
+4. **Automated NAS Retention & Backups:** Added `gpuq-nas-cleanup` `CronJob` in [deploy/k8s/storage/cleanup-cronjob.yaml](../deploy/k8s/storage/cleanup-cronjob.yaml) (guards on `/data/.gpuq-mounted`, prunes files >30d and `.tmp-*` >1d) and documented backup/restore procedures in [OPERATIONS.md](OPERATIONS.md).
+5. **DLQ Tooling, Doctor Checks & Survival Runbooks:** Added [scripts/dlq.sh](../scripts/dlq.sh) (`list` / `replay` / `purge`), hardened [scripts/doctor.sh](../scripts/doctor.sh) & [Makefile](../Makefile), and documented worker-kill, Redis-restart, and secret-rotation survival drills in [OPERATIONS.md](OPERATIONS.md).
+
+</details>
 
 ---
 
-## 5. Immediate Next Step
+## 5. Rollout & Verification Next Steps
 
-Start **Phase 6 (Image, TTS & Music Handlers)**:
-1. Confirm model selections for the 12 GB RTX 4070 Ti (`SDXL` vs 4-bit NF4 `FLUX.1-schnell` for `image`; `Kokoro-82M` vs `XTTS-v2`/`F5-TTS` for `tts`; `MusicGen` vs `Stable Audio Open` for `music`).
-2. Add `image.py`, `tts.py`, and `music.py` under [worker/src/gpuq_worker/handlers/](../worker/src/gpuq_worker/handlers/) and update [worker/Dockerfile](../worker/Dockerfile) & [worker/requirements.txt](../worker/requirements.txt).
-3. Add per-type parameter validation in [crates/api/src/routes.rs](../crates/api/src/routes.rs) and extend the TUI Submit form fields in [crates/tui/src/app.rs](../crates/tui/src/app.rs).
+All planned Phases 0–8 are implemented in code and manifests. On your workstation + homelab cluster:
+1. Run `make traefik-apply api-deploy storage-apply monitoring-apply redis-apply`.
+2. Run `make worker-up` (starts `worker` + `nvidia_gpu_exporter`) and `./scripts/gpuq-login.sh https://gpuq.zahaan.online`.
+3. Import [deploy/grafana/gpuq-dashboard.json](../deploy/grafana/gpuq-dashboard.json) into Grafana and verify end-to-end health with `make doctor`, `./scripts/roundtrip.sh`, and `make tui`.

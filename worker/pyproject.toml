@@ -6,6 +6,24 @@ dependencies = ["redis>=5.0"]
 
 [project.optional-dependencies]
 whisper = ["faster-whisper>=1.0"]
+image = [
+    "diffusers>=0.32",
+    "transformers>=4.46",
+    "accelerate>=1.0",
+    "bitsandbytes>=0.45",
+    "safetensors>=0.4",
+    "sentencepiece>=0.2",
+    "protobuf>=4.25",
+    "Pillow>=10.0",
+]
+tts = ["kokoro>=0.9.4", "misaki[en]>=0.9.4", "soundfile>=0.12", "numpy>=1.26"]
+music = [
+    "transformers>=4.46",
+    "diffusers>=0.32",
+    "accelerate>=1.0",
+    "soundfile>=0.12",
+    "numpy>=1.26",
+]
 dev = ["pytest>=8", "fakeredis>=2.23", "ruff>=0.6"]
 
 [project.scripts]

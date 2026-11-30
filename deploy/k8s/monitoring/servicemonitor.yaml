@@ -1,0 +1,19 @@
+# Prometheus Operator ServiceMonitor for gpuq-api (`GET /metrics`).
+# Apply with: make monitoring-apply
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: gpuq-api
+  namespace: gpuq
+  labels:
+    app: gpuq-api
+    # Add e.g. `release: kube-prometheus-stack` if your Prometheus filters ServiceMonitors by release.
+spec:
+  selector:
+    matchLabels:
+      app: gpuq-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s

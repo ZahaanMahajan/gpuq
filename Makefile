@@ -8,7 +8,7 @@ TAG := $(shell date +%Y%m%d-%H%M%S)-$(shell git rev-parse --short HEAD 2>/dev/nu
 IMAGE := $(IMAGE_REPO):$(TAG)
 
 .PHONY: help doctor login test test-worker lint worker-up worker-down worker-logs api-deploy api-logs \
-	redis-apply storage-apply rotate clean-results tui
+	redis-apply storage-apply traefik-apply monitoring-apply dlq rotate clean-results tui
 
 help: ## Show this list
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -56,11 +56,20 @@ api-deploy: ## Build, push and roll out the API (needs IMAGE_REPO in local.mk)
 api-logs: ## Follow the API's log
 	kubectl -n gpuq logs deploy/gpuq-api -f --tail 50
 
-redis-apply: ## Apply the Redis manifests (needs deploy/k8s/redis/secret.yaml)
-	kubectl apply -f deploy/k8s/00-namespace.yaml -f deploy/k8s/redis/secret.yaml -f deploy/k8s/redis/redis.yaml
+redis-apply: ## Apply Redis StatefulSet, NetworkPolicy, and Services (needs deploy/k8s/redis/secret.yaml)
+	kubectl apply -f deploy/k8s/00-namespace.yaml -f deploy/k8s/redis/secret.yaml -f deploy/k8s/redis/redis.yaml -f deploy/k8s/redis/networkpolicy.yaml
 
-storage-apply: ## Apply the NAS storage volume + claim
-	kubectl apply -f deploy/k8s/storage/gpuq-data.yaml
+storage-apply: ## Apply NAS storage PV/PVC and nightly cleanup CronJob
+	kubectl apply -f deploy/k8s/storage/gpuq-data.yaml -f deploy/k8s/storage/cleanup-cronjob.yaml
+
+traefik-apply: ## Apply Traefik ServersTransport and Middleware for unbuffered SSE & 2 GiB uploads
+	kubectl apply -f deploy/k8s/api/traefik.yaml
+
+monitoring-apply: ## Apply Prometheus ServiceMonitors, GPU exporter Endpoints, and PrometheusRule alerts
+	kubectl apply -f deploy/k8s/monitoring/
+
+dlq: ## Inspect dead-letter queue entries (`jobs:dead`)
+	./scripts/dlq.sh list
 
 clean-results: ## Delete downloaded results older than 30 days from ~/gpuq-results
 	find "$${GPUQ_OUT_DIR:-$$HOME/gpuq-results}" -name '*.json' -mtime +30 -print -delete 2>/dev/null || true

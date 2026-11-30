@@ -1,0 +1,43 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: gpuq-alerts
+  namespace: gpuq
+  labels:
+    app: gpuq-api
+spec:
+  groups:
+    - name: gpuq
+      rules:
+        - alert: GpuqApiDown
+          expr: absent(up{job="gpuq-api"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: gpuq-api metrics target is down
+            description: Prometheus cannot scrape gpuq-api /metrics for 5 minutes.
+        - alert: GpuqDeadLetterNonEmpty
+          expr: max(gpuq_dlq_depth) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: gpuq dead-letter queue has failed jobs
+            description: "Inspect jobs:dead with `./scripts/dlq.sh list`."
+        - alert: GpuqWorkerOfflineWithQueuedJobs
+          expr: sum(gpuq_queue_depth) > 0 and max(gpuq_worker_online) == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Jobs queued in gpuq while GPU worker is offline
+            description: Ensure the worker PC is awake and `make worker-up` is running.
+        - alert: GpuqWorkerNasUnmounted
+          expr: min(gpuq_worker_data_mount_ok) == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: gpuq GPU worker reports NAS marker missing
+            description: Check `/mnt/nas/gpuq/.gpuq-mounted` on the workstation.

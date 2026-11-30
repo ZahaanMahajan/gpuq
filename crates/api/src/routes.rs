@@ -11,8 +11,11 @@ use axum::{
     Json,
 };
 use chrono::{SecondsFormat, Utc};
-use futures_util::{Stream, StreamExt};
-use gpuq_types::{keys, Job, JobStatus, JobType, SubmitJobRequest, UploadResponse};
+use futures_util::StreamExt;
+use gpuq_types::{
+    keys, BulkDeleteResponse, DeleteJobResponse, Job, JobStatus, JobType, StreamStats,
+    SubmitJobRequest, UploadResponse,
+};
 use redis::AsyncCommands;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -58,17 +61,106 @@ fn validate_key(key: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn validate(req: &SubmitJobRequest) -> Result<(), ApiError> {
-    if !req.params.is_object() {
-        return Err(ApiError::BadRequest("params must be a JSON object".into()));
+fn require_nonempty_str(
+    obj: &serde_json::Map<String, Value>,
+    field: &str,
+    max_len: usize,
+) -> Result<(), ApiError> {
+    let val = obj
+        .get(field)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| ApiError::BadRequest(format!("params.{field} must be a non-empty string")))?;
+    if val.chars().count() > max_len {
+        return Err(ApiError::BadRequest(format!(
+            "params.{field} exceeds {max_len} characters"
+        )));
     }
+    Ok(())
+}
+
+fn check_opt_int(
+    obj: &serde_json::Map<String, Value>,
+    field: &str,
+    min: i64,
+    max: i64,
+    multiple_of: i64,
+) -> Result<(), ApiError> {
+    let Some(val) = obj.get(field).filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    let n = val
+        .as_i64()
+        .ok_or_else(|| ApiError::BadRequest(format!("params.{field} must be an integer")))?;
+    if !(min..=max).contains(&n) {
+        return Err(ApiError::BadRequest(format!(
+            "params.{field} must be between {min} and {max}"
+        )));
+    }
+    if multiple_of > 1 && n % multiple_of != 0 {
+        return Err(ApiError::BadRequest(format!(
+            "params.{field} must be a multiple of {multiple_of}"
+        )));
+    }
+    Ok(())
+}
+
+fn check_opt_num(
+    obj: &serde_json::Map<String, Value>,
+    field: &str,
+    min: f64,
+    max: f64,
+) -> Result<(), ApiError> {
+    let Some(val) = obj.get(field).filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    let n = val
+        .as_f64()
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| ApiError::BadRequest(format!("params.{field} must be a finite number")))?;
+    if !(min..=max).contains(&n) {
+        return Err(ApiError::BadRequest(format!(
+            "params.{field} must be between {min} and {max}"
+        )));
+    }
+    Ok(())
+}
+
+fn validate(req: &SubmitJobRequest) -> Result<(), ApiError> {
+    let Some(obj) = req.params.as_object() else {
+        return Err(ApiError::BadRequest("params must be a JSON object".into()));
+    };
     if let Some(key) = &req.input_key {
         validate_key(key)?;
     }
-    if req.job_type == JobType::Transcribe && req.input_key.is_none() {
-        return Err(ApiError::BadRequest(
-            "transcribe jobs require input_key".into(),
-        ));
+    match req.job_type {
+        JobType::Transcribe => {
+            if req.input_key.is_none() {
+                return Err(ApiError::BadRequest(
+                    "transcribe jobs require input_key".into(),
+                ));
+            }
+        }
+        JobType::Image => {
+            require_nonempty_str(obj, "prompt", 4000)?;
+            check_opt_int(obj, "steps", 1, 100, 1)?;
+            check_opt_int(obj, "width", 256, 1536, 8)?;
+            check_opt_int(obj, "height", 256, 1536, 8)?;
+            check_opt_num(obj, "guidance_scale", 0.0, 20.0)?;
+            check_opt_int(obj, "seed", i64::MIN, i64::MAX, 1)?;
+        }
+        JobType::Tts => {
+            require_nonempty_str(obj, "text", 10_000)?;
+            check_opt_num(obj, "speed", 0.5, 2.0)?;
+        }
+        JobType::Music => {
+            require_nonempty_str(obj, "prompt", 2000)?;
+            check_opt_num(obj, "duration", 1.0, 47.0)?;
+            check_opt_int(obj, "steps", 1, 200, 1)?;
+            check_opt_num(obj, "guidance_scale", 0.0, 20.0)?;
+            check_opt_int(obj, "seed", i64::MIN, i64::MAX, 1)?;
+        }
     }
     Ok(())
 }
@@ -172,14 +264,96 @@ pub async fn list_jobs(
     Ok(Json(jobs))
 }
 
-// ---------- cancel ----------
+// ---------- cancel, terminate & purge ----------
+
+#[derive(Deserialize, Default)]
+pub struct DeleteJobQuery {
+    #[serde(default)]
+    purge: bool,
+    #[serde(default)]
+    files: bool,
+    #[serde(default)]
+    terminate: bool,
+}
+
+#[derive(Deserialize, Default)]
+pub struct BulkDeleteQuery {
+    scope: Option<String>,
+    #[serde(default)]
+    files: bool,
+}
+
+async fn remove_job_files(data_dir: &std::path::Path, job: &Job) -> bool {
+    let mut removed = false;
+    if let Some(ref key) = job.input_key {
+        if key.starts_with("inputs/")
+            && validate_key(key).is_ok()
+            && tokio::fs::remove_file(data_dir.join(key)).await.is_ok()
+        {
+            removed = true;
+        }
+    }
+    if let Some(ref key) = job.result_key {
+        if key.starts_with("outputs/")
+            && validate_key(key).is_ok()
+            && tokio::fs::remove_file(data_dir.join(key)).await.is_ok()
+        {
+            removed = true;
+        }
+    }
+    removed
+}
+
+async fn purge_job_entry(
+    s: &AppState,
+    r: &mut redis::aio::ConnectionManager,
+    job: &Job,
+    delete_files: bool,
+) -> Result<bool, ApiError> {
+    if !job.status.is_terminal() {
+        let key = keys::job(job.id);
+        let _: () = r.hset(&key, "cancel_requested", "1").await?;
+        let _: () = r
+            .publish(
+                keys::events(job.id),
+                json!({"cancel_requested": "1"}).to_string(),
+            )
+            .await?;
+    }
+    let mut pipe = redis::pipe();
+    pipe.atomic()
+        .del(keys::job(job.id))
+        .ignore()
+        .zrem(INDEX_KEY, job.id.to_string())
+        .ignore();
+    let _: () = pipe.query_async(r).await?;
+    let files_deleted = if delete_files {
+        remove_job_files(&s.cfg.data_dir, job).await
+    } else {
+        false
+    };
+    Ok(files_deleted)
+}
 
 pub async fn cancel_job(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Result<Json<Job>, ApiError> {
+    Query(q): Query<DeleteJobQuery>,
+) -> Result<Response, ApiError> {
     let mut r = s.redis.clone();
     let job = load_job(&mut r, id).await?;
+
+    if q.purge {
+        let files_deleted = purge_job_entry(&s, &mut r, &job, q.files).await?;
+        tracing::info!(job_id = %id, files_deleted, "job purged");
+        return Ok(Json(DeleteJobResponse {
+            id,
+            purged: true,
+            files_deleted,
+        })
+        .into_response());
+    }
+
     if job.status.is_terminal() {
         return Err(ApiError::Conflict(
             format!("job already {:?}", job.status).to_lowercase(),
@@ -187,8 +361,8 @@ pub async fn cancel_job(
     }
     let key = keys::job(id);
     let _: () = r.hset(&key, "cancel_requested", "1").await?;
-    if job.status == JobStatus::Queued {
-        // Not picked up yet: the worker acks and skips jobs already marked cancelled.
+    if job.status == JobStatus::Queued || q.terminate {
+        // Not picked up yet or force-terminated: worker acks and drops cancelled jobs.
         let now = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
         let _: () = r
             .hset_multiple(
@@ -203,7 +377,46 @@ pub async fn cancel_job(
             json!({"cancel_requested": "1"}).to_string(),
         )
         .await?;
-    Ok(Json(load_job(&mut r, id).await?))
+    Ok(Json(load_job(&mut r, id).await?).into_response())
+}
+
+pub async fn bulk_delete_jobs(
+    State(s): State<AppState>,
+    Query(q): Query<BulkDeleteQuery>,
+) -> Result<Json<BulkDeleteResponse>, ApiError> {
+    let scope = q.scope.as_deref().unwrap_or("terminal");
+    let matches_scope = |status: JobStatus| -> Result<bool, ApiError> {
+        match scope {
+            "terminal" => Ok(status.is_terminal()),
+            "done" => Ok(status == JobStatus::Done),
+            "failed" => Ok(status == JobStatus::Failed),
+            "cancelled" => Ok(status == JobStatus::Cancelled),
+            other => Err(ApiError::BadRequest(format!(
+                "invalid delete scope {other:?}; use terminal, done, failed, or cancelled"
+            ))),
+        }
+    };
+    // Validate scope eagerly even if the queue is empty.
+    let _ = matches_scope(JobStatus::Done)?;
+
+    let mut r = s.redis.clone();
+    let ids: Vec<String> = r.zrevrange(INDEX_KEY, 0, 499).await?;
+    let mut deleted: u64 = 0;
+    for id_str in ids {
+        let Ok(id) = Uuid::parse_str(&id_str) else {
+            continue;
+        };
+        let Ok(job) = load_job(&mut r, id).await else {
+            let _: Result<i64, _> = r.zrem(INDEX_KEY, &id_str).await;
+            continue;
+        };
+        if matches_scope(job.status)? {
+            let _ = purge_job_entry(&s, &mut r, &job, q.files).await?;
+            deleted += 1;
+        }
+    }
+    tracing::info!(scope, deleted, "bulk deleted terminal jobs");
+    Ok(Json(BulkDeleteResponse { deleted }))
 }
 
 // ---------- live progress (SSE) ----------
@@ -211,7 +424,7 @@ pub async fn cancel_job(
 pub async fn job_events(
     State(s): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, ApiError> {
+) -> Result<impl IntoResponse, ApiError> {
     let mut r = s.redis.clone();
     // Subscribe before the first snapshot so no update falls in the gap.
     let mut pubsub = s.client.get_async_pubsub().await?;
@@ -222,7 +435,9 @@ pub async fn job_events(
         let mut job = first;
         loop {
             let done = job.status.is_terminal();
-            yield Ok(Event::default().event("job").json_data(&job).unwrap_or_default());
+            yield Ok::<Event, Infallible>(
+                Event::default().event("job").json_data(&job).unwrap_or_default(),
+            );
             if done {
                 break;
             }
@@ -237,13 +452,22 @@ pub async fn job_events(
             }
         }
     };
-    Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
+    let sse = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)));
+    let headers = [
+        (header::CACHE_CONTROL, "no-cache, no-transform"),
+        (
+            header::HeaderName::from_static("x-accel-buffering"),
+            "no",
+        ),
+    ];
+    Ok((headers, sse))
 }
 
 // ---------- worker status ----------
 
-pub async fn workers(State(s): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let mut r = s.redis.clone();
+pub(crate) async fn collect_cluster_snapshot(
+    r: &mut redis::aio::ConnectionManager,
+) -> Result<(Vec<Value>, Vec<StreamStats>, u64), ApiError> {
     let mut cursor: u64 = 0;
     let mut found: Vec<String> = Vec::new();
     loop {
@@ -253,7 +477,7 @@ pub async fn workers(State(s): State<AppState>) -> Result<Json<Value>, ApiError>
             .arg("worker:*")
             .arg("COUNT")
             .arg(100)
-            .query_async(&mut r)
+            .query_async(r)
             .await?;
         found.extend(batch);
         cursor = next;
@@ -272,9 +496,51 @@ pub async fn workers(State(s): State<AppState>) -> Result<Json<Value>, ApiError>
             workers.push(info);
         }
     }
-    Ok(Json(
-        json!({ "online": !workers.is_empty(), "workers": workers }),
-    ))
+    let mut streams = Vec::with_capacity(JobType::ALL.len());
+    for kind in JobType::ALL {
+        let stream = keys::stream(kind);
+        let length: u64 = redis::cmd("XLEN")
+            .arg(&stream)
+            .query_async(r)
+            .await
+            .unwrap_or(0);
+        let pending = match redis::cmd("XPENDING")
+            .arg(&stream)
+            .arg(keys::CONSUMER_GROUP)
+            .query_async::<Vec<redis::Value>>(r)
+            .await
+        {
+            Ok(items) => match items.first() {
+                Some(redis::Value::Int(n)) if *n >= 0 => *n as u64,
+                _ => 0,
+            },
+            Err(_) => 0,
+        };
+        streams.push(StreamStats {
+            stream,
+            length,
+            pending,
+        });
+    }
+    let dead_letter_count: u64 = redis::cmd("XLEN")
+        .arg(keys::DEAD_LETTER_STREAM)
+        .query_async(r)
+        .await
+        .unwrap_or(0);
+
+    Ok((workers, streams, dead_letter_count))
+}
+
+pub async fn workers(State(s): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let mut r = s.redis.clone();
+    let (workers, streams, dead_letter_count) = collect_cluster_snapshot(&mut r).await?;
+
+    Ok(Json(json!({
+        "online": !workers.is_empty(),
+        "workers": workers,
+        "streams": streams,
+        "dead_letter_count": dead_letter_count,
+    })))
 }
 
 // ---------- files: upload and result download ----------
@@ -407,4 +673,88 @@ pub async fn job_result(
         .body(Body::from_stream(ReaderStream::new(file)))
         .map_err(|e| ApiError::Internal(e.to_string()))?;
     Ok(resp)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_phase6_job_params() {
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Image,
+            params: json!({"prompt": "neon owl", "steps": 4, "width": 1024, "height": 1024}),
+            input_key: None,
+        })
+        .is_ok());
+
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Image,
+            params: json!({"prompt": "   "}),
+            input_key: None,
+        })
+        .is_err());
+
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Image,
+            params: json!({"prompt": "owl", "width": 1025}),
+            input_key: None,
+        })
+        .is_err());
+
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Tts,
+            params: json!({"text": "hello world", "speed": 1.1}),
+            input_key: None,
+        })
+        .is_ok());
+
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Tts,
+            params: json!({"text": "hi", "speed": 4.0}),
+            input_key: None,
+        })
+        .is_err());
+
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Music,
+            params: json!({"prompt": "lofi beat", "duration": 10.0, "seed": 42}),
+            input_key: None,
+        })
+        .is_ok());
+
+        assert!(validate(&SubmitJobRequest {
+            job_type: JobType::Music,
+            params: json!({"prompt": "lofi beat", "duration": 120.0}),
+            input_key: None,
+        })
+        .is_err());
+    }
+
+    #[tokio::test]
+    async fn remove_job_files_respects_boundaries() {
+        let dir = std::env::temp_dir().join(format!("gpuq-rm-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join("inputs")).unwrap();
+        std::fs::create_dir_all(dir.join("outputs")).unwrap();
+        std::fs::write(dir.join("inputs/a.wav"), b"in").unwrap();
+        std::fs::write(dir.join("outputs/a.json"), b"out").unwrap();
+        std::fs::write(dir.join("keep.txt"), b"keep").unwrap();
+
+        let mut bad_job = Job::new(
+            JobType::Transcribe,
+            json!({}),
+            Some("inputs/../keep.txt".into()),
+        );
+        bad_job.result_key = Some("../keep.txt".into());
+        assert!(!remove_job_files(&dir, &bad_job).await);
+        assert!(dir.join("keep.txt").exists());
+
+        let mut good_job = Job::new(JobType::Transcribe, json!({}), Some("inputs/a.wav".into()));
+        good_job.result_key = Some("outputs/a.json".into());
+        assert!(remove_job_files(&dir, &good_job).await);
+        assert!(!dir.join("inputs/a.wav").exists());
+        assert!(!dir.join("outputs/a.json").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

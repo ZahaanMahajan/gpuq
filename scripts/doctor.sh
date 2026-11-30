@@ -92,6 +92,17 @@ if have kubectl && kubectl -n gpuq get pods >/dev/null 2>&1; then
   PHASE="$(kubectl -n gpuq get pvc gpuq-data -o jsonpath='{.status.phase}' 2>/dev/null)"
   [[ "$PHASE" == "Bound" ]] && ok "storage claim gpuq-data is Bound" \
     || bad "storage claim gpuq-data is '${PHASE:-missing}'" "make storage-apply; check the NAS export for the nodes"
+  REDIS_PVC="$(kubectl -n gpuq get pvc data-redis-0 -o jsonpath='{.status.phase}{" ("}{.spec.storageClassName}{")"}' 2>/dev/null || true)"
+  if [[ -z "$REDIS_PVC" ]]; then
+    warn "Redis PVC data-redis-0 missing" "run make redis-apply"
+  elif [[ "$REDIS_PVC" == Bound* ]]; then
+    ok "Redis AOF PVC data-redis-0 is $REDIS_PVC"
+  else
+    bad "Redis AOF PVC data-redis-0 is $REDIS_PVC" "kubectl -n gpuq describe pvc data-redis-0 (check StorageClass exists)"
+  fi
+  kubectl -n gpuq get cronjob gpuq-nas-cleanup >/dev/null 2>&1 \
+    && ok "NAS retention CronJob gpuq-nas-cleanup present" \
+    || warn "NAS retention CronJob gpuq-nas-cleanup missing" "make storage-apply"
 else
   bad "kubectl cannot reach the cluster" "check your kubeconfig / that the cluster nodes are up"
 fi
@@ -99,8 +110,11 @@ fi
 # ---------------------------------------------------------------------------------------------
 section "5. The API (what the TUI will talk to)"
 if gpuq_require_credentials 2>/dev/null && gpuq_ensure_api; then
-  curl -sf -m 5 "$API/healthz" >/dev/null && ok "API is alive ($API)" || bad "API does not answer /healthz" "make api-logs"
-  curl -sf -m 5 "$API/readyz" >/dev/null && ok "API can reach Redis" || bad "API cannot reach Redis" "kubectl -n gpuq get pods; make api-logs"
+  [[ "${GPUQ_CURL_OPTS:-}" == *-k* ]] && warn "TLS verification disabled via GPUQ_CURL_OPTS=-k" "once cert-manager TLS is ready, run: make login"
+  curl -sf -m 5 ${GPUQ_CURL_OPTS:-} "$API/healthz" >/dev/null && ok "API is alive ($API)" || bad "API does not answer /healthz" "make api-logs"
+  curl -sf -m 5 ${GPUQ_CURL_OPTS:-} "$API/readyz" >/dev/null && ok "API can reach Redis" || bad "API cannot reach Redis" "kubectl -n gpuq get pods; make api-logs"
+  curl -sf -m 5 ${GPUQ_CURL_OPTS:-} "$API/metrics" | grep -q '^gpuq_' && ok "Prometheus /metrics exposed" \
+    || warn "Prometheus /metrics not responding yet" "run make api-deploy to roll out Phase 8 API"
   if ! W="$("${CURL[@]}" -m 8 "$API/v1/worker" 2>/dev/null)"; then
     bad "the API rejected the token (or did not answer /v1/worker)" "run ./scripts/gpuq-login.sh; also check: env | grep ^GPUQ_"
   else

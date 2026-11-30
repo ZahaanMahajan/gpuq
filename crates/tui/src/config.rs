@@ -4,6 +4,8 @@ use clap::Parser;
 use serde::Deserialize;
 use thiserror::Error;
 
+use crate::theme::ThemePreset;
+
 const DEFAULT_POLL_MS: u64 = 1000;
 
 #[derive(Debug, Parser)]
@@ -32,6 +34,15 @@ pub struct CliArgs {
     /// Queue and worker poll interval in milliseconds
     #[arg(long)]
     pub poll_ms: Option<u64>,
+
+    /// Do not automatically run `kubectl port-forward` for http://localhost:PORT
+    #[arg(long)]
+    pub no_port_forward: bool,
+
+    /// Color theme preset (catppuccin-mocha, catppuccin-latte, tokyo-night,
+    /// solarized-osaka, dracula, nord, gruvbox)
+    #[arg(long, env = "GPUQ_THEME")]
+    pub theme: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -61,7 +72,9 @@ pub struct TuiConfig {
     pub insecure_tls: bool,
     pub results_dir: PathBuf,
     pub poll_interval_ms: u64,
+    pub theme: ThemePreset,
     pub config_source: Option<PathBuf>,
+    pub theme_save_path: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -73,6 +86,7 @@ struct TomlFile {
     insecure_tls: Option<bool>,
     results_dir: Option<String>,
     poll_interval_ms: Option<u64>,
+    theme: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -82,6 +96,7 @@ struct FileConfig {
     insecure_tls: Option<bool>,
     results_dir: Option<String>,
     poll_interval_ms: Option<u64>,
+    theme: Option<String>,
 }
 
 impl FileConfig {
@@ -92,6 +107,7 @@ impl FileConfig {
             insecure_tls: self.insecure_tls.or(fallback.insecure_tls),
             results_dir: self.results_dir.or(fallback.results_dir),
             poll_interval_ms: self.poll_interval_ms.or(fallback.poll_interval_ms),
+            theme: self.theme.or(fallback.theme),
         }
     }
 }
@@ -167,6 +183,7 @@ fn load_config_file(path: &Path) -> Result<FileConfig, ConfigError> {
             insecure_tls: parsed.insecure_tls,
             results_dir: parsed.results_dir,
             poll_interval_ms: parsed.poll_interval_ms,
+            theme: parsed.theme,
         });
     }
     // Explicit or extensionless `config` files can be either KEY=VALUE (gpuq-login.sh) or TOML.
@@ -176,6 +193,7 @@ fn load_config_file(path: &Path) -> Result<FileConfig, ConfigError> {
             || parsed.insecure_tls.is_some()
             || parsed.results_dir.is_some()
             || parsed.poll_interval_ms.is_some()
+            || parsed.theme.is_some()
         {
             return Ok(FileConfig {
                 api_url: parsed.api_url,
@@ -183,6 +201,7 @@ fn load_config_file(path: &Path) -> Result<FileConfig, ConfigError> {
                 insecure_tls: parsed.insecure_tls,
                 results_dir: parsed.results_dir,
                 poll_interval_ms: parsed.poll_interval_ms,
+                theme: parsed.theme,
             });
         }
     }
@@ -298,15 +317,80 @@ impl TuiConfig {
             .unwrap_or(DEFAULT_POLL_MS)
             .clamp(250, 60_000);
 
+        let theme = args
+            .theme
+            .as_deref()
+            .or(file_cfg.theme.as_deref())
+            .and_then(ThemePreset::from_name)
+            .unwrap_or_default();
+
+        let theme_save_path = args
+            .config
+            .as_deref()
+            .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("toml"))
+            .map(PathBuf::from)
+            .or_else(|| config_dir.map(|dir| dir.join("config.toml")));
+
         Ok(Self {
             api_url,
             api_token,
             insecure_tls,
             results_dir,
             poll_interval_ms,
+            theme,
             config_source: used_source,
+            theme_save_path,
         })
     }
+}
+
+/// Persist the selected UI theme to `config.toml` without disturbing other settings or comments.
+pub fn save_theme_to_config(path: &Path, preset: ThemePreset) -> Result<(), std::io::Error> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let existing = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
+    std::fs::write(path, upsert_toml_theme(&existing, preset))
+}
+
+fn upsert_toml_theme(existing: &str, preset: ThemePreset) -> String {
+    let theme_line = format!("theme = \"{}\"", preset.slug());
+    let mut out = Vec::new();
+    let mut replaced = false;
+    let mut in_top_level = true;
+
+    for line in existing.lines() {
+        let trimmed = line.trim();
+        if in_top_level && trimmed.starts_with('[') {
+            if !replaced {
+                out.push(theme_line.clone());
+                replaced = true;
+            }
+            in_top_level = false;
+        } else if in_top_level && !trimmed.starts_with('#') {
+            if let Some((key, _)) = trimmed.split_once('=') {
+                if key.trim() == "theme" {
+                    if !replaced {
+                        out.push(theme_line.clone());
+                        replaced = true;
+                    }
+                    continue;
+                }
+            }
+        }
+        out.push(line.to_string());
+    }
+
+    if !replaced {
+        out.push(theme_line);
+    }
+    let mut result = out.join("\n");
+    result.push('\n');
+    result
 }
 
 #[cfg(test)]
@@ -321,6 +405,8 @@ mod tests {
             insecure: false,
             results_dir: None,
             poll_ms: None,
+            no_port_forward: false,
+            theme: None,
         }
     }
 
@@ -376,5 +462,50 @@ mod tests {
         let err =
             TuiConfig::resolve(&empty_args(), Some(&dir), Some(&dir), None, None).unwrap_err();
         assert!(err.to_string().contains("make login"));
+    }
+
+    #[test]
+    fn saves_theme_preserving_existing_entries() {
+        let dir = std::env::temp_dir().join(format!("gpuq-cfg-save-{}", uuid::Uuid::new_v4()));
+        let toml_path = dir.join("gpuq").join("config.toml");
+        save_theme_to_config(&toml_path, ThemePreset::SolarizedOsaka).unwrap();
+        let content = std::fs::read_to_string(&toml_path).unwrap();
+        assert_eq!(content, "theme = \"solarized-osaka\"\n");
+
+        std::fs::write(
+            &toml_path,
+            concat!(
+                "# my config\n",
+                "api_url = \"https://gpuq.zahaan.online\"\n",
+                "api_token = \"tok-1234\"\n",
+                "theme = \"nord\"\n",
+            ),
+        )
+        .unwrap();
+        save_theme_to_config(&toml_path, ThemePreset::TokyoNight).unwrap();
+        let updated = std::fs::read_to_string(&toml_path).unwrap();
+        assert!(updated.contains("# my config\n"));
+        assert!(updated.contains("theme = \"tokyo-night\"\n"));
+        assert!(!updated.contains("nord"));
+
+        let cfg = TuiConfig::resolve(&empty_args(), Some(&dir), Some(&dir), None, None).unwrap();
+        assert_eq!(cfg.theme, ThemePreset::TokyoNight);
+        assert_eq!(cfg.theme_save_path.as_deref(), Some(toml_path.as_path()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn inserts_theme_before_toml_sections() {
+        let input = "api_url = \"http://localhost:8080\"\n[extra]\ntheme = \"ignore\"\n";
+        let out = upsert_toml_theme(input, ThemePreset::CatppuccinLatte);
+        assert_eq!(
+            out,
+            concat!(
+                "api_url = \"http://localhost:8080\"\n",
+                "theme = \"catppuccin-latte\"\n",
+                "[extra]\n",
+                "theme = \"ignore\"\n",
+            )
+        );
     }
 }

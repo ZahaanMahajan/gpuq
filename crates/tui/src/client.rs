@@ -8,23 +8,38 @@ use std::{
 };
 
 use futures_util::StreamExt;
-use gpuq_types::{ApiErrorBody, Job, SubmitJobRequest, UploadResponse, WorkersResponse};
+use gpuq_types::{
+    ApiErrorBody, BulkDeleteResponse, DeleteJobResponse, Job, SubmitJobRequest, UploadResponse,
+    WorkersResponse,
+};
 use reqwest::{header, Client, Response, StatusCode};
 use thiserror::Error;
 use tokio::sync::mpsc;
 use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
-use crate::config::TuiConfig;
+use crate::{app::BgEvent, config::TuiConfig};
 
 #[derive(Debug, Error)]
 pub enum ClientError {
-    #[error("request failed: {0}")]
+    #[error("{}", format_reqwest_err(.0))]
     Http(#[from] reqwest::Error),
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("API error ({status}): {message}")]
     Api { status: StatusCode, message: String },
+}
+
+fn format_reqwest_err(err: &reqwest::Error) -> String {
+    use std::error::Error as _;
+    let mut out = err.to_string();
+    let mut cur = err.source();
+    while let Some(src) = cur {
+        out.push_str(": ");
+        out.push_str(&src.to_string());
+        cur = src.source();
+    }
+    out
 }
 
 #[derive(Debug, Clone)]
@@ -173,6 +188,133 @@ impl ApiClient {
             filename,
         })
     }
+
+    pub async fn cancel_job(&self, id: Uuid, terminate: bool) -> Result<Job, ClientError> {
+        let path = if terminate {
+            format!("/v1/jobs/{id}?terminate=true")
+        } else {
+            format!("/v1/jobs/{id}")
+        };
+        let resp = self
+            .http
+            .delete(self.url(&path))
+            .bearer_auth(&self.token)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await?;
+        let resp = check_status(resp).await?;
+        Ok(resp.json().await?)
+    }
+
+    pub async fn purge_job(
+        &self,
+        id: Uuid,
+        delete_files: bool,
+    ) -> Result<DeleteJobResponse, ClientError> {
+        let resp = self
+            .http
+            .delete(self.url(&format!("/v1/jobs/{id}?purge=true&files={delete_files}")))
+            .bearer_auth(&self.token)
+            .timeout(Duration::from_secs(15))
+            .send()
+            .await?;
+        let resp = check_status(resp).await?;
+        Ok(resp.json().await?)
+    }
+
+    pub async fn bulk_delete(
+        &self,
+        scope: &str,
+        delete_files: bool,
+    ) -> Result<BulkDeleteResponse, ClientError> {
+        let resp = self
+            .http
+            .delete(self.url(&format!("/v1/jobs?scope={scope}&files={delete_files}")))
+            .bearer_auth(&self.token)
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await?;
+        let resp = check_status(resp).await?;
+        Ok(resp.json().await?)
+    }
+
+    /// Streams real-time `job` snapshots from `GET /v1/jobs/{id}/events` until terminal state.
+    pub async fn watch_job_events(
+        &self,
+        id: Uuid,
+        tx: mpsc::UnboundedSender<BgEvent>,
+    ) -> Result<(), ClientError> {
+        let resp = self
+            .http
+            .get(self.url(&format!("/v1/jobs/{id}/events")))
+            .bearer_auth(&self.token)
+            .header(header::ACCEPT, "text/event-stream")
+            .send()
+            .await?;
+        let resp = check_status(resp).await?;
+        let mut stream = resp.bytes_stream();
+        let mut parser = SseParser::default();
+
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk?;
+            for (event_name, data) in parser.push_bytes(&chunk) {
+                if event_name.as_deref() == Some("job") || event_name.is_none() {
+                    if let Ok(job) = serde_json::from_str::<Job>(&data) {
+                        let done = job.status.is_terminal();
+                        let _ = tx.send(BgEvent::JobStreamUpdate(job));
+                        if done {
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct SseParser {
+    buf: Vec<u8>,
+    event: Option<String>,
+    data_lines: Vec<String>,
+}
+
+impl SseParser {
+    pub fn push_bytes(&mut self, chunk: &[u8]) -> Vec<(Option<String>, String)> {
+        self.buf.extend_from_slice(chunk);
+        let mut events = Vec::new();
+        while let Some(pos) = self.buf.iter().position(|&b| b == b'\n') {
+            let mut line_bytes: Vec<u8> = self.buf.drain(..=pos).collect();
+            if line_bytes.ends_with(b"\n") {
+                line_bytes.pop();
+            }
+            if line_bytes.ends_with(b"\r") {
+                line_bytes.pop();
+            }
+            let line = String::from_utf8_lossy(&line_bytes);
+            if line.is_empty() {
+                if !self.data_lines.is_empty() {
+                    let ev = self.event.take();
+                    let data = self.data_lines.join("\n");
+                    self.data_lines.clear();
+                    events.push((ev, data));
+                } else {
+                    self.event = None;
+                }
+                continue;
+            }
+            if line.starts_with(':') {
+                continue;
+            }
+            if let Some(rest) = line.strip_prefix("event:") {
+                self.event = Some(rest.trim_start().to_string());
+            } else if let Some(rest) = line.strip_prefix("data:") {
+                self.data_lines.push(rest.trim_start().to_string());
+            }
+        }
+        events
+    }
 }
 
 async fn check_status(resp: Response) -> Result<Response, ClientError> {
@@ -203,13 +345,16 @@ fn parse_disposition_filename(val: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::{convert::Infallible, path::PathBuf};
 
     use axum::{
         body::Bytes,
         extract::Query,
         http::{header, HeaderMap, StatusCode},
-        response::IntoResponse,
+        response::{
+            sse::{Event, Sse},
+            IntoResponse,
+        },
         routing::{get, post},
         Json, Router,
     };
@@ -232,6 +377,18 @@ mod tests {
         );
     }
 
+    #[test]
+    fn sse_parser_handles_chunked_frames_and_keepalives() {
+        let mut parser = SseParser::default();
+        assert!(parser.push_bytes(b": keep-alive\n\nevent: job\r\n").is_empty());
+        assert!(parser.push_bytes(b"data: {\"a\":1}\r\n").is_empty());
+        let events = parser.push_bytes(b"data: {\"b\":2}\n\n");
+        assert_eq!(
+            events,
+            vec![(Some("job".into()), "{\"a\":1}\n{\"b\":2}".into())]
+        );
+    }
+
     #[derive(Deserialize)]
     struct NameQ {
         name: Option<String>,
@@ -244,7 +401,9 @@ mod tests {
             insecure_tls: false,
             results_dir: PathBuf::from("/tmp"),
             poll_interval_ms: 1000,
+            theme: crate::theme::ThemePreset::default(),
             config_source: None,
+            theme_save_path: None,
         }
     }
 
@@ -262,6 +421,9 @@ mod tests {
 
         let jobs_for_list = vec![done_job.clone()];
         let job_for_submit = job.clone();
+
+        let job_for_sse = done_job.clone();
+        let job_for_del = job.clone();
 
         let app = Router::new()
             .route("/readyz", get(|| async { "ready" }))
@@ -304,6 +466,43 @@ mod tests {
                     created.params = req.params;
                     created.input_key = req.input_key;
                     async move { (StatusCode::CREATED, Json(created)) }
+                })
+                .delete(|| async { Json(BulkDeleteResponse { deleted: 2 }) }),
+            )
+            .route(
+                "/v1/jobs/{id}",
+                axum::routing::delete(
+                    move |Query(q): Query<std::collections::HashMap<String, String>>| {
+                        let mut cancelled = job_for_del.clone();
+                        cancelled.status = JobStatus::Cancelled;
+                        async move {
+                            if q.get("purge").map(String::as_str) == Some("true") {
+                                Json(DeleteJobResponse {
+                                    id: cancelled.id,
+                                    purged: true,
+                                    files_deleted: q.get("files").map(String::as_str)
+                                        == Some("true"),
+                                })
+                                .into_response()
+                            } else {
+                                Json(cancelled).into_response()
+                            }
+                        }
+                    },
+                ),
+            )
+            .route(
+                "/v1/jobs/{id}/events",
+                get(move || {
+                    let j = job_for_sse.clone();
+                    async move {
+                        let stream = futures_util::stream::once(async move {
+                            Ok::<Event, Infallible>(
+                                Event::default().event("job").json_data(&j).unwrap(),
+                            )
+                        });
+                        Sse::new(stream)
+                    }
                 }),
             )
             .route(
@@ -312,6 +511,8 @@ mod tests {
                     Json(WorkersResponse {
                         online: true,
                         workers: vec![],
+                        streams: vec![],
+                        dead_letter_count: 0,
                     })
                 }),
             )
@@ -370,6 +571,22 @@ mod tests {
         let dl = client.download_result(done_job.id).await.unwrap();
         assert_eq!(dl.filename, "result.json");
         assert!(dl.content_type.contains("application/json"));
+
+        let cancelled = client.cancel_job(done_job.id, true).await.unwrap();
+        assert_eq!(cancelled.status, JobStatus::Cancelled);
+
+        let purged = client.purge_job(done_job.id, true).await.unwrap();
+        assert!(purged.purged && purged.files_deleted);
+
+        let bulk = client.bulk_delete("failed", false).await.unwrap();
+        assert_eq!(bulk.deleted, 2);
+
+        let (sse_tx, mut sse_rx) = mpsc::unbounded_channel();
+        client.watch_job_events(done_job.id, sse_tx).await.unwrap();
+        match sse_rx.recv().await {
+            Some(BgEvent::JobStreamUpdate(j)) => assert_eq!(j.id, done_job.id),
+            other => panic!("unexpected SSE event: {other:?}"),
+        }
 
         // Verify unauthorized error parsing.
         let mut bad_cfg = test_cfg(format!("http://{addr}"));

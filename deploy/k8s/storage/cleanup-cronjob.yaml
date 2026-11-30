@@ -1,0 +1,64 @@
+# Automated retention cleanup for uploaded inputs and completed outputs on the NAS share.
+# Keeps `.gpuq-mounted` untouched and aborts safely if the marker file is missing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: gpuq-nas-cleanup
+  namespace: gpuq
+spec:
+  schedule: "0 3 * * *"
+  timeZone: "UTC"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: cleanup
+              image: busybox:1.37
+              env:
+                - name: RETENTION_DAYS
+                  value: "30"
+                - name: TMP_RETENTION_DAYS
+                  value: "1"
+              command:
+                - sh
+                - -eu
+                - -c
+                - |
+                  if [ ! -e /data/.gpuq-mounted ]; then
+                    echo "marker /data/.gpuq-mounted missing; refusing to delete" >&2
+                    exit 1
+                  fi
+                  if [ -d /data/inputs ]; then
+                    find /data/inputs -maxdepth 1 -type f -name '.tmp-*' \
+                      -mtime +"${TMP_RETENTION_DAYS}" -print -delete
+                  fi
+                  for sub in inputs outputs; do
+                    if [ -d "/data/$sub" ]; then
+                      find "/data/$sub" -type f -mtime +"${RETENTION_DAYS}" -print -delete
+                    fi
+                  done
+                  df -h /data
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 64Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+          volumes:
+            - name: data
+              persistentVolumeClaim: { claimName: gpuq-data }

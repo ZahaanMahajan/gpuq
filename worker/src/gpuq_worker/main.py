@@ -9,7 +9,7 @@ import threading
 import redis
 
 from .config import Config
-from .handlers.base import Cancelled, JobContext
+from .handlers.base import Cancelled, JobContext, free_cuda_memory
 from .model_manager import ModelManager
 from .queue import Delivery, JobQueue, now_iso
 
@@ -56,17 +56,28 @@ def process(q: JobQueue, models: ModelManager, cfg: Config, d: Delivery) -> None
     try:
         handler = models.acquire(job["type"], params)
         result_key = handler.run(ctx)
-        q.update(d.job_id, status="done", progress=1, result_key=result_key,
-                 finished_at=now_iso())
+        latest = q.get_job(d.job_id)
+        if not latest:
+            log.info("job %s was purged while running; acking", d.job_id)
+        elif latest.get("status") == "cancelled" or q.is_cancel_requested(d.job_id):
+            q.update(d.job_id, status="cancelled", finished_at=now_iso())
+        else:
+            q.update(d.job_id, status="done", progress=1, result_key=result_key,
+                     finished_at=now_iso())
         q.ack(d)
     except Cancelled:
-        q.update(d.job_id, status="cancelled", finished_at=now_iso())
+        if q.get_job(d.job_id):
+            q.update(d.job_id, status="cancelled", finished_at=now_iso())
         q.ack(d)
     except Exception as e:  # noqa: BLE001 - boundary: any handler failure is a job failure
         log.exception("job %s failed", d.job_id)
-        if "out of memory" in str(e).lower():
-            models.current and models.current.unload()
-            models.current = None
+        msg = str(e).lower()
+        if isinstance(e, MemoryError) or "out of memory" in msg or "alloc_failed" in msg:
+            if models.current is not None:
+                models.current.unload()
+                models.current = None
+            else:
+                free_cuda_memory()
         q.retry_or_fail(d, job, f"{type(e).__name__}: {e}")
 
 

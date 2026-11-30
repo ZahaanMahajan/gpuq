@@ -5,7 +5,12 @@ spec:
   replicas: 2
   selector: { matchLabels: { app: gpuq-api } }
   template:
-    metadata: { labels: { app: gpuq-api } }
+    metadata:
+      labels: { app: gpuq-api }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
     spec:
       securityContext:
         runAsNonRoot: true
@@ -45,20 +50,38 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: { name: gpuq-api, namespace: gpuq }
+metadata:
+  name: gpuq-api
+  namespace: gpuq
+  labels: { app: gpuq-api }
+  annotations:
+    traefik.ingress.kubernetes.io/service.serverstransport: gpuq-sse-upload@kubernetescrd
 spec:
   selector: { app: gpuq-api }
-  ports: [{ port: 80, targetPort: http }]
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: gpuq-api
   namespace: gpuq
+  annotations:
+    # Adjust ClusterIssuer name if yours differs (`kubectl get clusterissuer`).
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: gpuq-sse-upload@kubernetescrd
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - gpuq.zahaan.online
+      secretName: gpuq-api-tls
   rules:
-    - host: gpuq.home.arpa            # CHANGE to your hostname (it resolves to Traefik, 192.168.29.240)
+    - host: gpuq.zahaan.online
       http:
         paths:
           - { path: /, pathType: Prefix, backend: { service: { name: gpuq-api, port: { number: 80 } } } }

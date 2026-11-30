@@ -1,2 +1,16 @@
 redis>=5.0
 faster-whisper>=1.0
+diffusers>=0.32
+transformers>=4.46
+accelerate>=1.0
+bitsandbytes>=0.45
+safetensors>=0.4
+sentencepiece>=0.2
+protobuf>=4.25
+Pillow>=10.0
+numpy>=1.26
+scipy>=1.11
+soundfile>=0.12
+kokoro>=0.9.4
+misaki[en]>=0.9.4
+huggingface-hub>=0.26

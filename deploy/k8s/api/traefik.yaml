@@ -1,0 +1,53 @@
+# Traefik tuning for unbuffered SSE (`/v1/jobs/*/events`) and streaming 2 GiB uploads (`/v1/uploads`).
+# Apply once with: make traefik-apply
+# NOTE:
+# - Uses `traefik.io/v1alpha1` (Traefik v2.10+ / v3; older k3s clusters use `traefik.containo.us/v1alpha1`).
+# - In Traefik's Helm values, also keep entryPoint `websecure` `respondingTimeouts.readTimeout: 0`
+#   and `writeTimeout: 0` so multi-minute uploads and idle SSE streams are never closed prematurely.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: sse-upload
+  namespace: gpuq
+spec:
+  forwardingTimeouts:
+    dialTimeout: 5s
+    # 0s = wait indefinitely after upload streaming / between SSE chunks (do not abort slow NAS fsync).
+    responseHeaderTimeout: 0s
+    idleConnTimeout: 300s
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sse-upload
+  namespace: gpuq
+spec:
+  # Response buffering is intentionally omitted so SSE events flush immediately (`X-Accel-Buffering: no`).
+  headers:
+    customResponseHeaders:
+      X-Accel-Buffering: "no"
+    sslRedirect: true
+# --- Optional IngressRoute (if you want explicit flushInterval: -1 instead of standard Ingress) ---
+# Switch by removing `Ingress/gpuq-api` in api.yaml and uncommenting below:
+# ---
+# apiVersion: traefik.io/v1alpha1
+# kind: IngressRoute
+# metadata:
+#   name: gpuq-api
+#   namespace: gpuq
+# spec:
+#   entryPoints: [websecure]
+#   routes:
+#     - match: Host(`gpuq.zahaan.online`)
+#       kind: Rule
+#       middlewares:
+#         - name: sse-upload
+#           namespace: gpuq
+#       services:
+#         - name: gpuq-api
+#           port: http
+#           serversTransport: sse-upload
+#           responseForwarding:
+#             flushInterval: "-1"
+#   tls:
+#     secretName: gpuq-api-tls

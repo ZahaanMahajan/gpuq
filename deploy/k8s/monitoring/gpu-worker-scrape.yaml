@@ -1,0 +1,43 @@
+# Exposes the workstation's nvidia_gpu_exporter (running in worker/docker-compose.yml on
+# 192.168.29.146:9835) to in-cluster Prometheus via a selectorless Service + Endpoints.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gpuq-worker-gpu
+  namespace: gpuq
+  labels:
+    app: gpuq-worker-gpu
+spec:
+  ports:
+    - name: metrics
+      port: 9835
+      targetPort: 9835
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: gpuq-worker-gpu
+  namespace: gpuq
+subsets:
+  - addresses:
+      - ip: 192.168.29.146
+    ports:
+      - name: metrics
+        port: 9835
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: gpuq-worker-gpu
+  namespace: gpuq
+  labels:
+    app: gpuq-worker-gpu
+spec:
+  selector:
+    matchLabels:
+      app: gpuq-worker-gpu
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s

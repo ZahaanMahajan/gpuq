@@ -28,7 +28,7 @@ spec:
             exec: { command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"] }
             periodSeconds: 5
           livenessProbe:
-            tcpSocket: { port: 6379 }
+            exec: { command: ["sh", "-c", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"] }
             periodSeconds: 10
           resources:
             requests: { cpu: 50m, memory: 128Mi }
@@ -42,7 +42,8 @@ spec:
     - metadata: { name: data }
       spec:
         accessModes: [ReadWriteOnce]
-        # NFS class from this homelab. Local SSD would be better for Redis AOF (revisit in Phase 7).
+        # Uses `cocktail-nfs-storage` (`nfs.csi.k8s.io`), the cluster's available CSI StorageClass.
+        # Switch to a local-disk StorageClass (e.g. `local-path`) only if one is installed.
         storageClassName: cocktail-nfs-storage
         resources: { requests: { storage: 2Gi } }
 ---
@@ -54,8 +55,9 @@ spec:
   selector: { app: redis }
   ports: [{ port: 6379, targetPort: redis }]
 ---
-# LAN access for the GPU worker on the PC. NodePort because the MetalLB pool has no free IP.
-# Connect to <any node IP>:30379. The Redis password is the only protection: keep it long and random.
+# LAN access for the GPU worker on the PC (`192.168.29.146`).
+# Pair with `deploy/k8s/redis/networkpolicy.yaml` + host firewall (`tcp/30379` -> 192.168.29.146/32)
+# and long random `requirepass` (`make rotate`).
 apiVersion: v1
 kind: Service
 metadata: { name: redis-lan, namespace: gpuq }

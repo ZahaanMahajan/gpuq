@@ -236,12 +236,38 @@ pub struct WorkerInfo {
     pub gpu_util: Option<u64>,
 }
 
+/// Queue length and pending count for a single Redis job stream.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamStats {
+    pub stream: String,
+    pub length: u64,
+    pub pending: u64,
+}
+
 /// Response payload for `GET /v1/worker`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorkersResponse {
     pub online: bool,
     #[serde(default)]
     pub workers: Vec<WorkerInfo>,
+    #[serde(default)]
+    pub streams: Vec<StreamStats>,
+    #[serde(default)]
+    pub dead_letter_count: u64,
+}
+
+/// Response payload for `DELETE /v1/jobs/{id}?purge=true`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteJobResponse {
+    pub id: Uuid,
+    pub purged: bool,
+    pub files_deleted: bool,
+}
+
+/// Response payload for `DELETE /v1/jobs?scope=...`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BulkDeleteResponse {
+    pub deleted: u64,
 }
 
 /// Error JSON payload returned by the API on non-2xx responses.
@@ -371,6 +397,25 @@ mod tests {
         assert!(workers.online);
         assert_eq!(workers.workers[0].name, "main-pc");
         assert_eq!(workers.workers[0].vram_total_mb, None);
+        assert!(workers.streams.is_empty());
+        assert_eq!(workers.dead_letter_count, 0);
+
+        let del = DeleteJobResponse {
+            id: Uuid::nil(),
+            purged: true,
+            files_deleted: false,
+        };
+        assert_eq!(
+            serde_json::from_str::<DeleteJobResponse>(&serde_json::to_string(&del).unwrap())
+                .unwrap(),
+            del
+        );
+        let bulk = BulkDeleteResponse { deleted: 3 };
+        assert_eq!(
+            serde_json::from_str::<BulkDeleteResponse>(&serde_json::to_string(&bulk).unwrap())
+                .unwrap(),
+            bulk
+        );
 
         let tr: TranscriptResult = serde_json::from_str(
             r#"{"language":"en","duration":2.5,"text":"hello world","segments":[{"start":0.0,"end":2.5,"text":"hello world"}]}"#,

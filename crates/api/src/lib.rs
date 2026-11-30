@@ -2,6 +2,7 @@
 
 mod auth;
 mod error;
+mod metrics;
 mod routes;
 
 use std::{path::PathBuf, sync::Arc};
@@ -80,6 +81,7 @@ pub struct AppState {
     pub cfg: Arc<Config>,
     pub redis: ConnectionManager,
     pub client: redis::Client,
+    pub metrics: Arc<metrics::ApiMetrics>,
 }
 
 impl AppState {
@@ -90,6 +92,7 @@ impl AppState {
             cfg: Arc::new(cfg),
             redis,
             client,
+            metrics: Arc::new(metrics::ApiMetrics::default()),
         })
     }
 }
@@ -97,7 +100,12 @@ impl AppState {
 pub fn build_router(state: AppState) -> Router {
     // Small JSON documents: keep a tight body limit.
     let json_routes = Router::new()
-        .route("/jobs", get(routes::list_jobs).post(routes::submit_job))
+        .route(
+            "/jobs",
+            get(routes::list_jobs)
+                .post(routes::submit_job)
+                .delete(routes::bulk_delete_jobs),
+        )
         .route(
             "/jobs/{id}",
             get(routes::get_job).delete(routes::cancel_job),
@@ -121,7 +129,12 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(routes::healthz))
         .route("/readyz", get(routes::readyz))
+        .route("/metrics", get(metrics::metrics))
         .nest("/v1", v1)
+        .layer(middleware::from_fn_with_state(
+            state.metrics.clone(),
+            metrics::track_http,
+        ))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
