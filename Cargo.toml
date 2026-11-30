@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/types", "crates/api"]   # the tui crate is added in Phase 4
+members = ["crates/types", "crates/api", "crates/tui"]
 
 [workspace.package]
 version = "0.1.0"

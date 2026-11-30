@@ -192,6 +192,85 @@ impl Job {
     }
 }
 
+fn empty_params_object() -> serde_json::Value {
+    serde_json::Value::Object(serde_json::Map::new())
+}
+
+/// Request payload for `POST /v1/jobs`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SubmitJobRequest {
+    #[serde(rename = "type")]
+    pub job_type: JobType,
+    #[serde(default = "empty_params_object")]
+    pub params: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_key: Option<String>,
+}
+
+/// Response payload for `POST /v1/uploads`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UploadResponse {
+    pub input_key: String,
+    pub bytes: u64,
+}
+
+/// Worker heartbeat payload returned inside `GET /v1/worker`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkerInfo {
+    pub name: String,
+    #[serde(default)]
+    pub loaded_model: Option<String>,
+    #[serde(default)]
+    pub data_mount_ok: Option<bool>,
+    #[serde(default)]
+    pub ts: Option<i64>,
+    #[serde(default)]
+    pub job_types: Vec<String>,
+    #[serde(default)]
+    pub gpu: Option<String>,
+    #[serde(default)]
+    pub vram_used_mb: Option<u64>,
+    #[serde(default)]
+    pub vram_total_mb: Option<u64>,
+    #[serde(default)]
+    pub gpu_util: Option<u64>,
+}
+
+/// Response payload for `GET /v1/worker`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WorkersResponse {
+    pub online: bool,
+    #[serde(default)]
+    pub workers: Vec<WorkerInfo>,
+}
+
+/// Error JSON payload returned by the API on non-2xx responses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApiErrorBody {
+    pub error: String,
+}
+
+/// A single timestamped segment inside a `transcribe` job result JSON.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TranscriptSegment {
+    pub start: f64,
+    pub end: f64,
+    pub text: String,
+}
+
+/// Output JSON written by `WhisperHandler` (`outputs/{job_id}.json`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TranscriptResult {
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub duration: Option<f64>,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub segments: Vec<TranscriptSegment>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,5 +345,38 @@ mod tests {
     fn rejects_hash_without_type() {
         let h = HashMap::new();
         assert!(Job::from_hash(Uuid::nil(), &h).is_err());
+    }
+
+    #[test]
+    fn api_dtos_roundtrip() {
+        let req = SubmitJobRequest {
+            job_type: JobType::Transcribe,
+            params: serde_json::json!({"model": "large-v3-turbo", "language": "auto"}),
+            input_key: Some("inputs/demo.wav".into()),
+        };
+        let parsed: SubmitJobRequest =
+            serde_json::from_str(&serde_json::to_string(&req).unwrap()).unwrap();
+        assert_eq!(parsed, req);
+
+        // Minimal SubmitJobRequest defaults params to `{}`.
+        let min: SubmitJobRequest = serde_json::from_str(r#"{"type":"image"}"#).unwrap();
+        assert_eq!(min.job_type, JobType::Image);
+        assert_eq!(min.params, serde_json::json!({}));
+        assert_eq!(min.input_key, None);
+
+        let workers: WorkersResponse = serde_json::from_str(
+            r#"{"online":true,"workers":[{"name":"main-pc","gpu":"RTX 4070 Ti","vram_used_mb":700,"loaded_model":null}]}"#,
+        )
+        .unwrap();
+        assert!(workers.online);
+        assert_eq!(workers.workers[0].name, "main-pc");
+        assert_eq!(workers.workers[0].vram_total_mb, None);
+
+        let tr: TranscriptResult = serde_json::from_str(
+            r#"{"language":"en","duration":2.5,"text":"hello world","segments":[{"start":0.0,"end":2.5,"text":"hello world"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(tr.segments.len(), 1);
+        assert_eq!(tr.text, "hello world");
     }
 }

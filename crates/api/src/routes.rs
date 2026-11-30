@@ -12,7 +12,7 @@ use axum::{
 };
 use chrono::{SecondsFormat, Utc};
 use futures_util::{Stream, StreamExt};
-use gpuq_types::{keys, Job, JobStatus, JobType};
+use gpuq_types::{keys, Job, JobStatus, JobType, SubmitJobRequest, UploadResponse};
 use redis::AsyncCommands;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -42,19 +42,6 @@ pub async fn readyz(State(s): State<AppState>) -> Result<&'static str, ApiError>
 
 // ---------- submit ----------
 
-#[derive(Deserialize)]
-pub struct SubmitJob {
-    #[serde(rename = "type")]
-    job_type: JobType,
-    #[serde(default = "empty_object")]
-    params: Value,
-    input_key: Option<String>,
-}
-
-fn empty_object() -> Value {
-    json!({})
-}
-
 /// `input_key` is joined onto the worker's data directory, so it must stay inside it.
 fn validate_key(key: &str) -> Result<(), ApiError> {
     let bad = key.is_empty()
@@ -71,7 +58,7 @@ fn validate_key(key: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn validate(req: &SubmitJob) -> Result<(), ApiError> {
+fn validate(req: &SubmitJobRequest) -> Result<(), ApiError> {
     if !req.params.is_object() {
         return Err(ApiError::BadRequest("params must be a JSON object".into()));
     }
@@ -88,7 +75,7 @@ fn validate(req: &SubmitJob) -> Result<(), ApiError> {
 
 pub async fn submit_job(
     State(s): State<AppState>,
-    Json(req): Json<SubmitJob>,
+    Json(req): Json<SubmitJobRequest>,
 ) -> Result<impl IntoResponse, ApiError> {
     validate(&req)?;
     if let Some(key) = &req.input_key {
@@ -358,7 +345,10 @@ pub async fn upload(
     tracing::info!(input_key = %file_name, bytes = written, "upload stored");
     Ok((
         StatusCode::CREATED,
-        Json(json!({ "input_key": format!("inputs/{file_name}"), "bytes": written })),
+        Json(UploadResponse {
+            input_key: format!("inputs/{file_name}"),
+            bytes: written,
+        }),
     ))
 }
 

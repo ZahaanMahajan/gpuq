@@ -8,7 +8,7 @@ TAG := $(shell date +%Y%m%d-%H%M%S)-$(shell git rev-parse --short HEAD 2>/dev/nu
 IMAGE := $(IMAGE_REPO):$(TAG)
 
 .PHONY: help doctor login test test-worker lint worker-up worker-down worker-logs api-deploy api-logs \
-	redis-apply storage-apply rotate clean-results
+	redis-apply storage-apply rotate clean-results tui
 
 help: ## Show this list
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -18,6 +18,9 @@ doctor: ## Check every link of the chain and say what to fix
 
 login: ## Save the API address and token to ~/.config/gpuq/config
 	./scripts/gpuq-login.sh
+
+tui: ## Launch the Rust terminal UI
+	cargo run -p gpuq-tui
 
 rotate: ## Replace the Redis password and API token everywhere
 	./scripts/rotate-secrets.sh
