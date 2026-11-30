@@ -191,12 +191,9 @@ class MusicHandler(Handler):
             device = "cuda" if torch.cuda.is_available() else "cpu"
             generator = torch.Generator(device=device).manual_seed(int(seed))
 
-        def on_step_end(
-            _pipe: Any, step_index: int, _timestep: Any, callback_kwargs: dict[str, Any]
-        ) -> dict[str, Any]:
+        def on_step(step_index: int, _timestep: int, _latents: Any) -> None:
             ctx.check_cancel()
             ctx.report_progress(min((step_index + 1) / steps, 0.98))
-            return callback_kwargs
 
         kwargs: dict[str, Any] = {
             "prompt": prompt,
@@ -204,7 +201,8 @@ class MusicHandler(Handler):
             "num_inference_steps": steps,
             "audio_end_in_s": duration,
             "guidance_scale": guidance_scale,
-            "callback_on_step_end": on_step_end,
+            "callback": on_step,
+            "callback_steps": 1,
         }
         if generator is not None:
             kwargs["generator"] = generator

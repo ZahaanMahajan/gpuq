@@ -126,27 +126,46 @@ def _load_pipeline(preset: ImagePreset) -> Any:
 
     if preset.family == "flux":
         from diffusers import BitsAndBytesConfig as DiffusersBitsAndBytesConfig
-        from diffusers import FluxPipeline
-        from diffusers.quantizers import PipelineQuantizationConfig
+        from diffusers import FluxPipeline, FluxTransformer2DModel
         from transformers import BitsAndBytesConfig as TransformersBitsAndBytesConfig
+        from transformers import T5EncoderModel
 
-        quant_cfg = PipelineQuantizationConfig(
-            quant_mapping={
-                "transformer": DiffusersBitsAndBytesConfig(
-                    load_in_4bit=True,
-                    bnb_4bit_quant_type="nf4",
-                    bnb_4bit_compute_dtype=torch.bfloat16,
-                ),
-                "text_encoder_2": TransformersBitsAndBytesConfig(
-                    load_in_4bit=True,
-                    bnb_4bit_quant_type="nf4",
-                    bnb_4bit_compute_dtype=torch.bfloat16,
-                ),
-            }
+        t5_quant = TransformersBitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
         )
+        flux_quant = DiffusersBitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        )
+        # Quantize T5-XXL and FLUX transformer sequentially and offload each to CPU before
+        # loading the next so peak VRAM never holds both quantized models on GPU at once.
+        text_encoder_2 = T5EncoderModel.from_pretrained(
+            preset.repo_id,
+            subfolder="text_encoder_2",
+            quantization_config=t5_quant,
+            torch_dtype=torch.bfloat16,
+            token=token,
+        )
+        text_encoder_2.to("cpu")
+        free_cuda_memory()
+
+        transformer = FluxTransformer2DModel.from_pretrained(
+            preset.repo_id,
+            subfolder="transformer",
+            quantization_config=flux_quant,
+            torch_dtype=torch.bfloat16,
+            token=token,
+        )
+        transformer.to("cpu")
+        free_cuda_memory()
+
         pipe = FluxPipeline.from_pretrained(
             preset.repo_id,
-            quantization_config=quant_cfg,
+            transformer=transformer,
+            text_encoder_2=text_encoder_2,
             torch_dtype=torch.bfloat16,
             token=token,
         )

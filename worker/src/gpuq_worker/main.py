@@ -5,6 +5,7 @@ import logging
 import os
 import signal
 import threading
+import traceback
 
 import redis
 
@@ -72,6 +73,10 @@ def process(q: JobQueue, models: ModelManager, cfg: Config, d: Delivery) -> None
     except Exception as e:  # noqa: BLE001 - boundary: any handler failure is a job failure
         log.exception("job %s failed", d.job_id)
         msg = str(e).lower()
+        # Drop exception frame references so half-loaded CUDA tensors can be garbage-collected.
+        if e.__traceback__ is not None:
+            traceback.clear_frames(e.__traceback__)
+            e.__traceback__ = None
         if isinstance(e, MemoryError) or "out of memory" in msg or "alloc_failed" in msg:
             if models.current is not None:
                 models.current.unload()

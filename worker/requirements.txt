@@ -1,6 +1,7 @@
 redis>=5.0
 faster-whisper>=1.0
 diffusers>=0.32
+torchsde>=0.2.6
 transformers>=4.46
 accelerate>=1.0
 bitsandbytes>=0.45

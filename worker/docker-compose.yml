@@ -15,6 +15,7 @@ services:
               capabilities: [gpu]
 
   gpu-exporter:
+    profiles: [monitoring]
     image: utkuozdemir/nvidia_gpu_exporter:1.2.1
     restart: unless-stopped
     ports: ["9835:9835"]

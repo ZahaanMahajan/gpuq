@@ -214,6 +214,25 @@ def test_image_presets_and_handler_run_and_cancel(
                 cb(self, idx, 0, cb_kwargs)
             return types.SimpleNamespace(images=[FakeImg()])
 
+    class FakeComponent:
+        def __init__(self, name: str, kwargs: dict[str, Any]) -> None:
+            self.name = name
+            self.kwargs = kwargs
+
+        def to(self, device: str) -> FakeComponent:
+            seen.setdefault("offloaded_to_cpu", []).append((self.name, device))
+            return self
+
+    class FakeTransformer:
+        @classmethod
+        def from_pretrained(cls, repo_id: str, **kwargs: Any) -> FakeComponent:
+            return FakeComponent("transformer", kwargs)
+
+    class FakeT5:
+        @classmethod
+        def from_pretrained(cls, repo_id: str, **kwargs: Any) -> FakeComponent:
+            return FakeComponent("text_encoder_2", kwargs)
+
     class FakeFluxPipeline:
         @classmethod
         def from_pretrained(cls, repo_id: str, **kwargs: Any) -> FakePipe:
@@ -225,21 +244,16 @@ def test_image_presets_and_handler_run_and_cancel(
         def __init__(self, **kwargs: Any) -> None:
             self.kwargs = kwargs
 
-    class FakeQuantCfg:
-        def __init__(self, quant_mapping: dict[str, Any]) -> None:
-            self.quant_mapping = quant_mapping
-
     diffusers_mod = types.ModuleType("diffusers")
     diffusers_mod.FluxPipeline = FakeFluxPipeline
+    diffusers_mod.FluxTransformer2DModel = FakeTransformer
     diffusers_mod.BitsAndBytesConfig = FakeBnb
     diffusers_mod.AutoPipelineForText2Image = FakeFluxPipeline
-    quant_mod = types.ModuleType("diffusers.quantizers")
-    quant_mod.PipelineQuantizationConfig = FakeQuantCfg
     transformers_mod = types.ModuleType("transformers")
     transformers_mod.BitsAndBytesConfig = FakeBnb
+    transformers_mod.T5EncoderModel = FakeT5
 
     monkeypatch.setitem(sys.modules, "diffusers", diffusers_mod)
-    monkeypatch.setitem(sys.modules, "diffusers.quantizers", quant_mod)
     monkeypatch.setitem(sys.modules, "transformers", transformers_mod)
 
     assert resolve_image_preset("flux-schnell").default_steps == 4
@@ -248,6 +262,7 @@ def test_image_presets_and_handler_run_and_cancel(
     handler = ImageHandler()
     handler.load({"model": "flux-schnell"})
     assert seen["repo_id"] == "black-forest-labs/FLUX.1-schnell"
+    assert seen["offloaded_to_cpu"] == [("text_encoder_2", "cpu"), ("transformer", "cpu")]
     assert seen["offload"] and seen["slicing"] and seen["tiling"]
 
     ctx, progress = _ctx(tmp_path, {"prompt": "a neon fox", "seed": 42, "width": 1030})
