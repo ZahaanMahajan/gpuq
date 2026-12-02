@@ -1,6 +1,6 @@
 # gpuq Cloud Architecture & Implementation Plan (AWS + Hybrid RTX 4070 Ti)
 
-> **Status:** In Progress (`Phase C1` implemented; `Phases C2–C5` pending)  
+> **Status:** Code & Terraform Ready (`Phases C1–C4` implemented; `Phase C5` live AWS rollout pending)  
 > **Companion context:** [cloud_context.md](../cloud_context.md) · **Baseline homelab plan:** [PLAN.md](PLAN.md) · **General guide:** [CLOUD_MIGRATION.md](CLOUD_MIGRATION.md)  
 > **Scope:** Cloud-agnostic Object Storage (Option B) + AWS Terraform Infrastructure (`infra/terraform/aws/`) using `modules/` and `environments/`, S3 remote state, ACM TLS, least-privilege IAM, and the local **RTX 4070 Ti** Docker worker in hybrid mode.
 

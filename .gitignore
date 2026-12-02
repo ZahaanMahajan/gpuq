@@ -15,3 +15,12 @@ local.mk
 worker/data/
 /*.json
 *.tar.gz
+
+# Terraform state, secrets, and plugin cache
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+infra/terraform/**/backend.hcl

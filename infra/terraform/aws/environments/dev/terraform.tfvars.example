@@ -1,0 +1,11 @@
+aws_region  = "ap-south-1"
+domain_name = "api-dev.gpuq.example.com"
+
+# Optional: set if DNS is hosted in Route53; leave empty if using Cloudflare/external DNS
+route53_zone_id = ""
+
+# Optional: restrict ALB ingress to your workstation public IP (e.g. ["203.0.113.10/32"])
+allowed_ingress_cidrs = ["0.0.0.0/0"]
+
+api_image_tag = "v1"
+bridge_mode   = "ssm"

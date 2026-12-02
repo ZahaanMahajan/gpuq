@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git-ignored) using values from bootstrap/ outputs:
+#   terraform init -backend-config=backend.hcl
+bucket       = "gpuq-tfstate-ACCOUNT_ID-ap-south-1"
+region       = "ap-south-1"
+encrypt      = true
+use_lockfile = true

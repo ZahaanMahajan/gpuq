@@ -43,26 +43,29 @@ TUI (gpuq, workstation) ──HTTPS (ACM TLS)──► ALB ──► ECS Fargate
 | [docs/CLOUD_MIGRATION.md](docs/CLOUD_MIGRATION.md) | Cloud-agnostic baremetal-to-cloud migration guide | Created |
 | [crates/api/src/storage.rs](crates/api/src/storage.rs) | `object_store` abstraction (`file://` + `s3://` streaming multipart) | Implemented (Phase C1) |
 | [worker/src/gpuq_worker/storage.py](worker/src/gpuq_worker/storage.py) | `LocalStorage` / `S3Storage` per-job `/tmp` workspace adapter | Implemented (Phase C1) |
-| `infra/terraform/aws/bootstrap/` | One-time S3 remote state bucket setup | Planned (Phase C2) |
-| `infra/terraform/aws/modules/` | `networking`, `storage`, `ecr`, `redis`, `secrets`, `iam`, `alb`, `ecs_api`, `worker_bridge`, `ecs_worker` | Planned (Phase C3) |
-| `infra/terraform/aws/environments/{dev,prod}/` | Environment compositions with S3 remote state backend | Planned (Phase C4) |
+| [infra/terraform/aws/bootstrap/](infra/terraform/aws/bootstrap) | One-time S3 remote state bucket setup | Implemented (Phase C2) |
+| [infra/terraform/aws/modules/](infra/terraform/aws/modules) | `networking`, `storage`, `ecr`, `redis`, `secrets`, `iam`, `alb`, `ecs_api`, `worker_bridge`, `ecs_worker` | Implemented (Phase C3) |
+| [infra/terraform/aws/environments/](infra/terraform/aws/environments) | `dev` and `prod` compositions with S3 remote state backend | Implemented (Phase C4) |
 
 ## 3. Cloud Phase Progress
 
 - [x] **Phase C0** — Planning & Context ([docs/CLOUD_PLAN.md](docs/CLOUD_PLAN.md), [cloud_context.md](cloud_context.md))
 - [x] **Phase C1** — Option B Object Storage (`crates/api` `object_store` + `worker/` `boto3` storage adapter + mocked/in-memory tests; live MinIO/Redis roundtrip runs via `make test`)
-- [ ] **Phase C2** — Terraform State Bootstrap (`infra/terraform/aws/bootstrap/`)
-- [ ] **Phase C3** — Terraform Modules (`networking`, `storage`, `ecr`, `redis`, `secrets`, `iam`, `alb`, `ecs_api`, `worker_bridge`, `ecs_worker`)
-- [ ] **Phase C4** — Terraform Environments (`environments/dev`, `environments/prod` + ACM DNS validation)
-- [ ] **Phase C5** — AWS Cutover & Hybrid RTX 4070 Ti Worker Verification (ECR push, ECS API live, RTX 4070 Ti worker connected via bridge + S3, TUI end-to-end test)
+- [x] **Phase C2** — Terraform State Bootstrap ([infra/terraform/aws/bootstrap/](infra/terraform/aws/bootstrap))
+- [x] **Phase C3** — Terraform Modules (`networking`, `storage`, `ecr`, `redis`, `secrets`, `iam`, `alb`, `ecs_api`, `worker_bridge`, `ecs_worker`)
+- [x] **Phase C4** — Terraform Environments (`environments/dev`, `environments/prod` + ACM DNS validation)
+- [ ] **Phase C5** — AWS Cutover & Hybrid RTX 4070 Ti Worker Verification (run `bootstrap/`, build/push ECR images, apply `dev`/`prod`, connect RTX 4070 Ti worker via bridge + S3, TUI end-to-end test)
 
 ## 4. Verification Log
 
 - **Phase C1 (Option B Storage):**
   - `RUSTFLAGS="-D warnings" cargo test --offline --workspace`: `gpuq-api` 8 unit tests passed, 15 `tests/api.rs` integration tests compiled/ran (`TEST_REDIS_URL` unset so Redis-backed tests returned early via `app_or_skip!()`, `stale_upload_temp_files_are_swept` passed); `gpuq-tui` 23 passed; `gpuq-types` 7 passed.
   - `worker/.venv/bin/ruff check worker && worker/.venv/bin/pytest worker -q`: All lint checks passed; 17 passed (including 5 new storage tests in `worker/tests/test_storage.py`).
+- **Phases C2–C4 (AWS Terraform):**
+  - `terraform fmt -check -recursive infra/terraform/aws`: passed.
+  - `terraform init -backend=false && terraform validate` across `bootstrap/`, `environments/dev`, and `environments/prod` (covering all 10 modules): `Success! The configuration is valid.`
 
-## 5. Open Inputs Needed Before Phase C2–C4 (Terraform)
+## 5. Operator Inputs for Phase C5 Deployment (`terraform.tfvars`)
 
 1. **AWS Region:** Preferred region for low RTT from workstation (e.g. `ap-south-1` Mumbai).
 2. **Domain & DNS Provider for ACM:** Exact domain/subdomain (e.g. `api.gpuq.zahaan.online`) and whether DNS is hosted in **Route53** (automated CNAME validation) or external DNS (e.g. Cloudflare — Terraform outputs the CNAMEs to add).
