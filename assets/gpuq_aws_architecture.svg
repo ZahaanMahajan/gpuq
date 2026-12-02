@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 990" width="3600" height="1980" font-family="Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<defs>
+<style>
+.bg{fill:#F7F8FA}.box{fill:#fff;stroke:#CBD2DB;stroke-width:1.5}
+.T{font-size:13.5px;font-weight:700;fill:#1F2937}.b{font-size:11.5px;fill:#374151}.s{font-size:10px;fill:#4B5563}
+.H{font-size:14px;font-weight:700;fill:#fff}.m{font-family:Menlo,Consolas,monospace}
+.l{fill:none;stroke-width:1.8}.nv{stroke:#1E3A5F}.tl{stroke:#0F766E}.am{stroke:#B7791F}
+.sv{font-size:9.5px;font-weight:700;fill:#1F2937}.ss{font-size:8.5px;fill:#6B7280}
+</style>
+<marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0L8,4L0,8z" fill="context-stroke"/></marker>
+</defs>
+<rect class="bg" width="1800" height="990"/>
+<text x="30" y="42" font-size="28" font-weight="700" fill="#1E3A5F">GPUQ – Cloud Architecture (AWS)</text>
+<text x="30" y="68" font-size="14" fill="#4B5563">End-to-End GPU Queue System (Rust TUI + Rust API + Redis + GPU Worker)</text>
+<rect x="1100" y="24" width="670" height="46" rx="6" class="box"/>
+<text x="1435" y="43" text-anchor="middle" class="T">Environment: AWS (Cloud)</text>
+<text x="1435" y="60" text-anchor="middle" class="s">ECS (Fargate + EC2 GPU)  |  ElastiCache (Redis)  |  S3  |  ALB  |  VPC</text>
+
+<!-- LEFT -->
+<text x="30" y="96" class="T" fill="#1E3A5F">PROJECT COMPONENTS (CLOUD)</text>
+<g>
+<rect x="30" y="106" width="350" height="92" rx="6" class="box"/><rect x="30" y="106" width="5" height="92" fill="#1E3A5F"/>
+<text x="48" y="127" class="T">gpuq (TUI)</text><text x="48" y="146" class="b">Rust TUI (local)</text><text x="48" y="164" class="b">• Job submission, progress (SSE)</text><text x="48" y="182" class="b">• File upload / download</text>
+<rect x="30" y="208" width="350" height="146" rx="6" class="box"/><rect x="30" y="208" width="5" height="146" fill="#0F766E"/>
+<text x="48" y="229" class="T">gpuq-api</text><text x="48" y="247" class="b">Rust (Axum) – on ECS Fargate</text>
+<text x="48" y="265" class="b">• Auth (Bearer token)</text><text x="48" y="281" class="b">• File gateway (/uploads, /result)</text><text x="48" y="297" class="b">• Job validation &amp; queueing</text><text x="48" y="313" class="b">• SSE live progress (/events)</text><text x="48" y="329" class="b">• Worker &amp; cluster visibility</text><text x="48" y="345" class="b">• Health &amp; metrics</text>
+<rect x="30" y="364" width="350" height="132" rx="6" class="box"/><rect x="30" y="364" width="5" height="132" fill="#C0392B"/>
+<text x="48" y="385" class="T">ElastiCache (Redis)</text><text x="48" y="403" class="b">Managed Redis (Valkey / Redis OSS)</text>
+<text x="48" y="421" class="b m">• Streams: jobs:{type}</text><text x="48" y="437" class="b m">• Hashes: job:{uuid}</text><text x="48" y="453" class="b m">• Sorted set: jobs:index</text><text x="48" y="469" class="b m">• Pub/Sub: job:{uuid}:events</text><text x="48" y="485" class="b m">• Keys: worker:{name}</text>
+<rect x="30" y="506" width="350" height="138" rx="6" class="box"/><rect x="30" y="506" width="5" height="138" fill="#2E7D32"/>
+<text x="48" y="527" class="T">gpuq-worker</text><text x="48" y="545" class="b">Python + CUDA on ECS (EC2 GPU)</text>
+<text x="48" y="563" class="b">• Consume jobs from Redis</text><text x="48" y="579" class="b">• Run ML models (Whisper, Diffusers,</text><text x="48" y="595" class="b">   Kokoro, Stable Audio)</text><text x="48" y="611" class="b">• Update progress &amp; results</text><text x="48" y="627" class="b">• Read/write files from Amazon S3</text>
+<rect x="30" y="654" width="350" height="118" rx="6" class="box"/><rect x="30" y="654" width="5" height="118" fill="#2E7D32"/>
+<text x="48" y="675" class="T">Amazon S3 (Storage)</text><text x="48" y="693" class="b">Object storage for inputs and outputs</text>
+<text x="48" y="711" class="b m">• s3://gpuq-data-{account-id}/</text><text x="48" y="727" class="b m">   inputs/ – uploaded files</text><text x="48" y="743" class="b m">   outputs/ – generated results</text><text x="48" y="760" class="b">• Lifecycle: expire after 7 days</text>
+<rect x="30" y="782" width="350" height="98" rx="6" class="box"/><rect x="30" y="782" width="5" height="98" fill="#D97706"/>
+<text x="48" y="803" class="T">Amazon ECS</text><text x="48" y="823" class="b">• gpuq-api on Fargate (stateless, 2 replicas)</text><text x="48" y="841" class="b">• gpuq-worker on EC2 (GPU: g5/g6)</text><text x="48" y="859" class="b">• Container images in Amazon ECR</text>
+</g>
+
+<!-- CENTER -->
+<rect x="420" y="100" width="900" height="110" rx="6" class="box"/>
+<text x="440" y="124" class="T">Your PC / Laptop (Local)</text>
+<rect x="450" y="140" width="220" height="52" rx="6" fill="#E8F3EC" stroke="#2E7D32" stroke-width="1.5"/>
+<text x="560" y="171" text-anchor="middle" class="T">gpuq (Rust TUI)</text>
+<text x="720" y="136" class="b">• Upload files (e.g. speech.wav)</text><text x="720" y="154" class="b">• Submit jobs (transcribe, image, tts, music)</text><text x="720" y="172" class="b">• Live progress via SSE</text><text x="720" y="190" class="b">• Download results</text>
+<path class="l nv" d="M870 212V262" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="885" y="232" class="T">HTTPS (Bearer Token)</text><text x="885" y="248" class="s">JSON API + File Streams + SSE (/events)</text>
+
+<rect x="420" y="265" width="900" height="662" rx="6" fill="#F1F4F8" stroke="#232F3E" stroke-width="2"/>
+<rect x="420" y="265" width="900" height="30" rx="6" fill="#232F3E"/><rect x="420" y="283" width="900" height="12" fill="#232F3E"/>
+<text x="440" y="285" class="H">AWS Cloud</text>
+<rect x="435" y="305" width="870" height="570" rx="6" fill="#fff" stroke="#7C3AED" stroke-width="1.8"/>
+<text x="452" y="326" class="T" fill="#6D28D9">VPC (10.0.0.0/16)</text>
+
+<rect x="450" y="338" width="840" height="92" rx="6" fill="#E8F1FB" stroke="#60A5FA"/>
+<text x="462" y="356" class="T" fill="#1D4ED8">Public Subnets (AZ-a, AZ-b)</text>
+<rect x="710" y="364" width="320" height="56" rx="6" class="box" stroke="#7C3AED"/>
+<text x="870" y="388" text-anchor="middle" class="T">Application Load Balancer (ALB)</text><text x="870" y="406" text-anchor="middle" class="s">HTTPS (ACM TLS) • Health Check: /readyz</text>
+<path class="l tl" d="M870 421V484" marker-end="url(#a)"/>
+
+<rect x="450" y="446" width="840" height="410" rx="6" fill="#EAF6F2" stroke="#34D399"/>
+<text x="462" y="466" class="T" fill="#047857">Private Subnets (AZ-a, AZ-b)</text>
+<rect x="470" y="485" width="230" height="170" rx="6" fill="#FBEFED" stroke="#C0392B" stroke-width="1.5"/>
+<text x="486" y="508" class="T">Amazon ElastiCache</text><text x="486" y="524" class="s">Redis OSS / Valkey</text>
+<text x="486" y="548" class="b">• Redis 7.x (TLS enabled)</text><text x="486" y="568" class="b">• Job queues (Streams)</text><text x="486" y="588" class="b">• Job state (Hashes, Sorted Set)</text><text x="486" y="608" class="b">• Events (Pub/Sub)</text><text x="486" y="628" class="b">• Worker heartbeats</text>
+<rect x="760" y="485" width="280" height="170" rx="6" fill="#E6F2F0" stroke="#0F766E" stroke-width="1.5"/>
+<text x="776" y="508" class="T">Amazon ECS (Fargate) – gpuq-api</text><text x="776" y="524" class="s">Rust / Axum · 2 replicas</text>
+<text x="776" y="546" class="b">• Auth (Bearer token)</text><text x="776" y="563" class="b">• File upload / download (S3)</text><text x="776" y="580" class="b">• Job validation &amp; Redis pipeline</text><text x="776" y="597" class="b">• SSE progress (Pub/Sub → SSE)</text><text x="776" y="614" class="b">• Worker &amp; queue visibility</text><text x="776" y="631" class="b m">• /healthz /readyz /metrics</text>
+<rect x="1100" y="485" width="190" height="170" rx="6" fill="#EDF7EC" stroke="#2E7D32" stroke-width="1.5"/>
+<text x="1116" y="508" class="T">Amazon S3</text><text x="1116" y="524" class="s m">gpuq-data-{id}</text>
+<text x="1116" y="550" class="b m">inputs/</text><text x="1116" y="565" class="s">uploaded files</text><text x="1116" y="589" class="b m">outputs/</text><text x="1116" y="604" class="s">job results</text><text x="1116" y="633" class="s">Lifecycle: expire after 7 days</text>
+<path class="l tl" d="M702 570H758" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="730" y="546" text-anchor="middle" class="s">redis://</text><text x="730" y="558" text-anchor="middle" class="s">TLS 6379</text>
+<path class="l am" d="M1042 570H1098" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="1070" y="546" text-anchor="middle" class="s">S3 API</text><text x="1070" y="558" text-anchor="middle" class="s">IAM Role</text>
+
+<rect x="470" y="705" width="540" height="140" rx="6" fill="#fff" stroke="#2E7D32" stroke-width="1.8"/>
+<text x="486" y="726" class="T">Amazon ECS (EC2 – GPU) · gpuq-worker</text><text x="486" y="742" class="s">Python + CUDA</text>
+<rect x="900" y="712" width="94" height="22" rx="4" fill="#2E7D32"/><text x="947" y="727" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">NVIDIA GPU</text>
+<g font-size="11" fill="#374151">
+<text x="486" y="763">• Consume jobs (XAUTOCLAIM / XREADGROUP)</text>
+<text x="486" y="779">• Run ML models: Whisper (ASR), Diffusers (Image), Kokoro (TTS), Stable Audio (Music)</text>
+<text x="486" y="795">• Update job progress &amp; status (HSET + PUBLISH)</text>
+<text x="486" y="811">• Read input from S3 and write results to S3</text>
+<text x="486" y="827">• Send heartbeat (SET worker:{name} EX 15)</text></g>
+<rect x="1030" y="705" width="260" height="140" rx="6" class="box"/>
+<text x="1046" y="727" class="T">Models &amp; Runtime</text>
+<text x="1046" y="752" class="b">• CUDA (NVIDIA)</text><text x="1046" y="772" class="b">• ModelManager</text><text x="1046" y="792" class="b">• HuggingFace models cache</text><text x="1046" y="812" class="b">• EBS / EFS volume: /models</text><text x="1046" y="828" class="s">   (persistent)</text>
+<path class="l tl" d="M640 657V703" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="652" y="683" class="s">redis:// (TLS 6379)</text>
+<path class="l am" d="M1195 657V682H900V703" marker-end="url(#a)"/>
+<text x="1000" y="676" class="s">S3 API (IAM Role)</text>
+
+<g>
+<rect x="450" y="888" width="14" height="14" rx="2" fill="#7C3AED"/><text x="470" y="897" class="sv">Amazon VPC</text><text x="470" y="908" class="ss">Isolated network</text>
+<rect x="580" y="888" width="14" height="14" rx="2" fill="#D97706"/><text x="600" y="897" class="sv">Amazon ECS</text><text x="600" y="908" class="ss">Fargate + EC2 GPU</text>
+<rect x="710" y="888" width="14" height="14" rx="2" fill="#C0392B"/><text x="730" y="897" class="sv">Amazon ElastiCache</text><text x="730" y="908" class="ss">Redis OSS / Valkey</text>
+<rect x="860" y="888" width="14" height="14" rx="2" fill="#2E7D32"/><text x="880" y="897" class="sv">Amazon S3</text><text x="880" y="908" class="ss">Object storage</text>
+<rect x="970" y="888" width="14" height="14" rx="2" fill="#BE185D"/><text x="990" y="897" class="sv">AWS IAM</text><text x="990" y="908" class="ss">Task roles</text>
+<rect x="1070" y="888" width="14" height="14" rx="2" fill="#BE185D"/><text x="1090" y="897" class="sv">AWS ACM</text><text x="1090" y="908" class="ss">TLS certificate</text>
+<rect x="1170" y="888" width="14" height="14" rx="2" fill="#D97706"/><text x="1190" y="897" class="sv">Amazon ECR</text><text x="1190" y="908" class="ss">Container images</text>
+</g>
+
+<!-- RIGHT -->
+<text x="1360" y="96" class="T" fill="#1E3A5F">DATA FLOW (CLOUD SETUP)</text>
+<rect x="1360" y="106" width="410" height="336" rx="6" class="box"/>
+<g font-size="11"><circle cx="1384" cy="136" r="11" fill="#1E3A5F"/><circle cx="1384" cy="188" r="11" fill="#1E3A5F"/><circle cx="1384" cy="240" r="11" fill="#1E3A5F"/><circle cx="1384" cy="292" r="11" fill="#1E3A5F"/><circle cx="1384" cy="344" r="11" fill="#1E3A5F"/><circle cx="1384" cy="396" r="11" fill="#1E3A5F"/></g>
+<g fill="#fff" font-size="12" font-weight="700" text-anchor="middle"><text x="1384" y="140">1</text><text x="1384" y="192">2</text><text x="1384" y="244">3</text><text x="1384" y="296">4</text><text x="1384" y="348">5</text><text x="1384" y="400">6</text></g>
+<g class="T"><text x="1406" y="140">Upload</text><text x="1406" y="192">Submit</text><text x="1406" y="244">Consume</text><text x="1406" y="296">Execute</text><text x="1406" y="348">Finish</text><text x="1406" y="400">Download</text></g>
+<g font-size="10.5" fill="#374151">
+<text x="1480" y="128">TUI → gpuq-api: POST /v1/uploads</text><text x="1480" y="143">Stores file at s3://gpuq-data/inputs/&lt;uuid&gt;.&lt;ext&gt;</text>
+<text x="1480" y="176">TUI → gpuq-api: POST /v1/jobs. Validates, then</text><text x="1480" y="191">writes to Redis: HSET job:&lt;id&gt; + ZADD jobs:index</text><text x="1480" y="206">+ XADD jobs:&lt;type&gt;</text>
+<text x="1480" y="236">gpuq-worker reads from Redis streams</text><text x="1480" y="251">(XAUTOCLAIM / XREADGROUP)</text>
+<text x="1480" y="288">Worker runs ML model on GPU, updates progress</text><text x="1480" y="303">via HSET + PUBLISH (job:&lt;id&gt;:events)</text>
+<text x="1480" y="340">Worker writes result to s3://gpuq-data/outputs/&lt;id&gt;.</text><text x="1480" y="355">&lt;ext&gt;, sets status=done, and XACKs the stream</text>
+<text x="1480" y="392">TUI → gpuq-api: GET /v1/jobs/{id}/result</text><text x="1480" y="407">Streams the output file back to the user</text>
+</g>
+<path d="M1370 158H1760M1370 210H1760M1370 262H1760M1370 314H1760M1370 366H1760" stroke="#E5E7EB"/>
+
+<text x="1360" y="470" class="T" fill="#1E3A5F">KEY INFRASTRUCTURE (AWS)</text>
+<rect x="1360" y="480" width="410" height="270" rx="6" class="box"/>
+<g class="T" font-size="12"><text x="1376" y="506">ECS (API)</text><text x="1376" y="536">ECS (Worker)</text><text x="1376" y="566">ElastiCache</text><text x="1376" y="600">S3 (Storage)</text><text x="1376" y="640">ALB</text><text x="1376" y="670">IAM</text><text x="1376" y="700">ECR</text><text x="1376" y="730">VPC</text></g>
+<g font-size="10.5" fill="#374151"><text x="1470" y="506">Fargate, 2 replicas (gpuq-api)</text><text x="1470" y="536">EC2 GPU (g5.xlarge / g6.xlarge)</text><text x="1470" y="566">Redis OSS / Valkey 7.x (TLS, port 6379)</text><text x="1470" y="596">Bucket: gpuq-data-{id} (inputs/, outputs/),</text><text x="1470" y="610">Lifecycle: 7 days</text><text x="1470" y="640">Application Load Balancer (HTTPS, ACM)</text><text x="1470" y="670">Task roles (S3 access, ElastiCache access)</text><text x="1470" y="700">Container images (gpuq-api, gpuq-worker)</text><text x="1470" y="730" font-size="10">Private subnets, security groups, isolated network</text></g>
+<path d="M1370 518H1760M1370 548H1760M1370 578H1760M1370 622H1760M1370 652H1760M1370 682H1760M1370 712H1760" stroke="#E5E7EB"/>
+
+<text x="1360" y="778" class="T" fill="#1E3A5F">SUMMARY</text>
+<rect x="1360" y="788" width="410" height="182" rx="6" class="box"/>
+<g class="b" font-size="11">
+<text x="1376" y="810">• TUI (on PC) talks to gpuq-api over HTTPS via ALB (ACM TLS).</text>
+<text x="1376" y="830">• gpuq-api runs on ECS Fargate (2 replicas), handles auth, file</text><text x="1388" y="844">gateway, queueing, SSE, and job/worker management.</text>
+<text x="1376" y="864">• ElastiCache (Redis) is the central job queue and state store</text><text x="1388" y="878">(Streams, Hashes, Pub/Sub).</text>
+<text x="1376" y="898">• Worker runs on ECS (EC2 GPU), consumes jobs, runs ML</text><text x="1388" y="912">models, updates Redis, and reads/writes files from Amazon S3.</text>
+<text x="1376" y="932">• Storage is Amazon S3 (inputs/outputs) with a 7-day</text><text x="1388" y="946">lifecycle policy.</text>
+</g>
+
+<!-- LEGEND -->
+<rect x="420" y="945" width="900" height="30" rx="4" class="box"/>
+<text x="436" y="965" class="T">Legend</text>
+<path class="l tl" d="M500 960H540" marker-end="url(#a)"/><text x="548" y="964" class="s">Network / API traffic (HTTPS, Redis, S3)</text>
+<path class="l am" d="M790 960H830" marker-end="url(#a)"/><text x="838" y="964" class="s">Storage traffic (S3 / object storage)</text>
+<path class="l nv" d="M1060 960H1100" stroke-dasharray="5 3" marker-end="url(#a)"/><text x="1108" y="964" class="s">Optional / future</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpjMjNjZTE1Yi1iODJhLTRkODctYmFmMy0yZGI0ZTNkNDE0ODkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaO466OZP9IORamYlfhKAo54AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkYzEwNTEzMy1jNGQ1LTQ1ZWItYTQ0ZS01N2Q2MjEyNTU2NzRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoybCvNFiC3N7dyWx26s/XugAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg64vADowHvKrTHe/+qklXaUr+R4zhdwtWzH1PvFbQgNekZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaCvYsVldif7o6HyuqPHg9hoAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIGjXJye2RGpgHoYGEi1IH61rvhkUA+gLpJO99cgLeBk+ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GT/UZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmMyM2NlMTViLWI4MmEtNGQ4Ny1iYWYzLTJkYjRlM2Q0MTQ4OS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjcwMWFmMDFlLTdlNzQtNGJlMi1iMzQwLTI4MjBkYjViYjM5M3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDri8AOjAe8qtMd7/6qSVdpSv5HjOF3C1bMfU+8VtCA16JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggdvoPQxBcODQNXWa2A1hxaRJhpblU4TDFfej/jLjBFYuiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggpYdjYuJVyH/AMuQH6GEs07ncR2/njbLCfS/oGIPgyXx0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQNjjHOBPs711mTcOMpXvRK8gkWZcM1OLCUDgdEdy2mslgS7AYFPtS13o/XJONhcqKaHbcRorcbKNT9vBLQI+YXs=</c2pa:manifest></metadata></svg>

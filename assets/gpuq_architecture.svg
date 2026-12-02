@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 990" width="3600" height="1980" font-family="Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<defs>
+<style>
+.bg{fill:#F7F8FA}.box{fill:#fff;stroke:#CBD2DB;stroke-width:1.5}
+.T{font-size:13.5px;font-weight:700;fill:#1F2937}.b{font-size:11.5px;fill:#374151}.s{font-size:10px;fill:#4B5563}
+.H{font-size:14px;font-weight:700;fill:#fff}.m{font-family:Menlo,Consolas,monospace}
+.l{fill:none;stroke-width:1.8}.nv{stroke:#1E3A5F}.tl{stroke:#0F766E}.am{stroke:#B7791F}
+</style>
+<marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0L8,4L0,8z" fill="context-stroke"/></marker>
+</defs>
+<rect class="bg" width="1800" height="990"/>
+<text x="30" y="42" font-size="28" font-weight="700" fill="#1E3A5F">GPUQ – Homelab Architecture</text>
+<text x="30" y="68" font-size="14" fill="#4B5563">End-to-End GPU Queue System (Rust TUI + Rust API + Redis + GPU Worker)</text>
+<rect x="1180" y="24" width="590" height="46" rx="6" class="box"/>
+<text x="1475" y="43" text-anchor="middle" class="T">Environment: Homelab (On-Prem)</text>
+<text x="1475" y="60" text-anchor="middle" class="s">Kubernetes (Talos)  |  NFS (NAS)  |  Bare-metal GPU PC</text>
+
+<!-- LEFT -->
+<text x="30" y="96" class="T" fill="#1E3A5F">PROJECT COMPONENTS</text>
+<g>
+<rect x="30" y="106" width="350" height="92" rx="6" class="box"/><rect x="30" y="106" width="5" height="92" fill="#1E3A5F"/>
+<text x="48" y="127" class="T">gpuq (TUI)</text><text x="48" y="146" class="b">Rust TUI (local)</text><text x="48" y="164" class="b">• Job submission, progress (SSE)</text><text x="48" y="182" class="b">• File upload / download</text>
+<rect x="30" y="208" width="350" height="146" rx="6" class="box"/><rect x="30" y="208" width="5" height="146" fill="#0F766E"/>
+<text x="48" y="229" class="T">gpuq-api</text><text x="48" y="247" class="b">Rust (Axum) – on Kubernetes</text>
+<text x="48" y="265" class="b">• Auth (Bearer token)</text><text x="48" y="281" class="b">• File gateway (/uploads, /result)</text><text x="48" y="297" class="b">• Job validation &amp; queueing</text><text x="48" y="313" class="b">• SSE live progress (/events)</text><text x="48" y="329" class="b">• Worker &amp; cluster visibility</text><text x="48" y="345" class="b">• Health &amp; metrics</text>
+<rect x="30" y="364" width="350" height="132" rx="6" class="box"/><rect x="30" y="364" width="5" height="132" fill="#C0392B"/>
+<text x="48" y="385" class="T">Redis</text><text x="48" y="403" class="b">State, queues and events</text>
+<text x="48" y="421" class="b m">• Streams: jobs:{type}</text><text x="48" y="437" class="b m">• Hashes: job:{uuid}</text><text x="48" y="453" class="b m">• Sorted set: jobs:index</text><text x="48" y="469" class="b m">• Pub/Sub: job:{uuid}:events</text><text x="48" y="485" class="b m">• Keys: worker:{name}</text>
+<rect x="30" y="506" width="350" height="138" rx="6" class="box"/><rect x="30" y="506" width="5" height="138" fill="#2E7D32"/>
+<text x="48" y="527" class="T">gpuq-worker</text><text x="48" y="545" class="b">Python + CUDA (Docker)</text>
+<text x="48" y="563" class="b">• Consume jobs from Redis</text><text x="48" y="579" class="b">• Run ML models (Whisper, Diffusers,</text><text x="48" y="595" class="b">   Kokoro, Stable Audio)</text><text x="48" y="611" class="b">• Update progress &amp; results</text><text x="48" y="627" class="b">• Write outputs to shared storage</text>
+<rect x="30" y="654" width="350" height="116" rx="6" class="box"/><rect x="30" y="654" width="5" height="116" fill="#B7791F"/>
+<text x="48" y="675" class="T">Shared Storage (NFS)</text><text x="48" y="693" class="b">NAS (Debian/OMV)</text>
+<text x="48" y="711" class="b m">• /data/inputs – uploaded files</text><text x="48" y="727" class="b m">• /data/outputs – generated results</text><text x="48" y="743" class="b">• Backed by csi-driver-nfs (RWX)</text>
+<rect x="30" y="780" width="350" height="100" rx="6" class="box"/><rect x="30" y="780" width="5" height="100" fill="#1E3A5F"/>
+<text x="48" y="801" class="T">Kubernetes (Talos)</text><text x="48" y="821" class="b">• Runs gpuq-api (2 replicas)</text><text x="48" y="839" class="b">• Ingress via Traefik</text><text x="48" y="857" class="b">• Uses NFS CSI for persistent storage</text>
+</g>
+
+<!-- CENTER -->
+<rect x="420" y="100" width="900" height="110" rx="6" class="box"/>
+<text x="440" y="124" class="T">Your PC / Laptop (Local)</text>
+<rect x="450" y="140" width="220" height="52" rx="6" fill="#E8F3EC" stroke="#2E7D32" stroke-width="1.5"/>
+<text x="560" y="171" text-anchor="middle" class="T">gpuq (Rust TUI)</text>
+<text x="720" y="136" class="b">• Upload files (e.g. speech.wav)</text><text x="720" y="154" class="b">• Submit jobs (transcribe, image, tts, music)</text><text x="720" y="172" class="b">• Live progress via SSE</text><text x="720" y="190" class="b">• Download results</text>
+<path class="l nv" d="M870 212V262" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="885" y="232" class="T">HTTPS (Bearer Token)</text><text x="885" y="248" class="s">JSON API + File Streams + SSE (/events)</text>
+
+<rect x="420" y="265" width="900" height="410" rx="6" fill="#EEF2F7" stroke="#1E3A5F" stroke-width="2"/>
+<rect x="420" y="265" width="900" height="30" rx="6" fill="#1E3A5F"/><rect x="420" y="283" width="900" height="12" fill="#1E3A5F"/>
+<text x="440" y="285" class="H">Homelab Kubernetes Cluster (Talos)</text>
+<text x="1300" y="285" text-anchor="end" class="H" font-weight="400" font-size="12">Talos v1.13.8  |  Kubernetes v1.36.2</text>
+<rect x="440" y="308" width="620" height="62" rx="6" class="box"/>
+<text x="460" y="332" class="T">Traefik Ingress Controller</text><text x="460" y="352" class="b">Traefik v3.7.11 (Ingress / TLS / Routing)</text>
+<rect x="800" y="324" width="240" height="30" rx="4" fill="#E6F2F0" stroke="#0F766E"/><text x="920" y="344" text-anchor="middle" class="b m" fill="#0F766E">https://gpuq.zahaan.online</text>
+<text x="1090" y="326" class="T">3 Nodes (VMs)</text>
+<text x="1090" y="343" class="s m">talos-controlplane-01 (CP)</text><text x="1090" y="357" class="s m">talos-worker-01</text><text x="1090" y="371" class="s m">talos-worker-02 · talos-worker-03</text>
+<path class="l nv" d="M750 372V398" marker-end="url(#a)"/>
+
+<rect x="440" y="400" width="860" height="255" rx="6" class="box" stroke-dasharray="6 4"/>
+<text x="460" y="424" class="T">Namespace: gpuq</text>
+<rect x="460" y="440" width="230" height="195" rx="6" fill="#FBEFED" stroke="#C0392B" stroke-width="1.5"/>
+<text x="476" y="463" class="T">Redis (StatefulSet)</text><text x="674" y="463" text-anchor="end" class="s m">:6379</text>
+<text x="476" y="488" class="b m">• Streams  jobs:*</text><text x="476" y="508" class="b m">• State    job:{uuid}</text><text x="476" y="528" class="b m">• Index    jobs:index</text><text x="476" y="548" class="b m">• Pub/Sub  job:{uuid}:events</text><text x="476" y="568" class="b m">• Heartbeat worker:*</text>
+<rect x="750" y="440" width="280" height="195" rx="6" fill="#E6F2F0" stroke="#0F766E" stroke-width="1.5"/>
+<text x="766" y="463" class="T">gpuq-api (Deployment)</text><text x="766" y="480" class="s">Rust / Axum · 2 replicas</text>
+<text x="766" y="505" class="b">• Auth (Bearer token)</text><text x="766" y="525" class="b">• File upload / download</text><text x="766" y="545" class="b">• Job validation &amp; Redis pipeline</text><text x="766" y="565" class="b">• SSE progress (Pub/Sub → SSE)</text><text x="766" y="585" class="b">• Worker &amp; queue visibility</text><text x="766" y="605" class="b m">• /healthz /readyz /metrics</text>
+<rect x="1090" y="440" width="190" height="195" rx="6" fill="#FBF4E4" stroke="#B7791F" stroke-width="1.5"/>
+<text x="1106" y="463" class="T">gpuq-data (PVC)</text><text x="1106" y="480" class="s">RWX (NFS CSI)</text>
+<text x="1106" y="510" class="b m">/data/inputs/</text><text x="1106" y="526" class="s">uploaded files</text><text x="1106" y="556" class="b m">/data/outputs/</text><text x="1106" y="572" class="s">job results</text>
+<path class="l tl" d="M692 540H748" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="720" y="522" text-anchor="middle" class="s">redis://</text><text x="720" y="534" text-anchor="middle" class="s">ClusterIP</text>
+<path class="l am" d="M1032 540H1088" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="1060" y="520" text-anchor="middle" class="s">POSIX</text><text x="1060" y="532" text-anchor="middle" class="s">mount</text><text x="1060" y="556" text-anchor="middle" class="s">/data</text>
+
+<rect x="420" y="725" width="900" height="200" rx="6" fill="#EEF5EF" stroke="#2E7D32" stroke-width="2"/>
+<text x="440" y="748" class="T">GPU PC (Bare-metal / Docker)</text>
+<rect x="440" y="760" width="560" height="150" rx="6" class="box"/>
+<text x="456" y="782" class="T">gpuq-worker (Docker Container)</text><text x="456" y="798" class="s">Python + CUDA</text>
+<rect x="890" y="768" width="94" height="22" rx="4" fill="#2E7D32"/><text x="937" y="783" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">NVIDIA GPU</text>
+<text x="456" y="822" class="b">• Consume jobs (XAUTOCLAIM / XREADGROUP)</text>
+<text x="456" y="840" class="b">• Run ML models: Whisper (ASR), Diffusers (Image), Kokoro (TTS), Stable Audio (Music)</text>
+<text x="456" y="858" class="b">• Update job progress &amp; status (HSET + PUBLISH)</text>
+<text x="456" y="876" class="b">• Write results to shared storage (/data/outputs)</text>
+<text x="456" y="894" class="b">• Send heartbeat (SET worker:{name} EX 15)</text>
+<rect x="1020" y="760" width="280" height="150" rx="6" class="box"/>
+<text x="1036" y="782" class="T">Models &amp; Runtime</text>
+<text x="1036" y="810" class="b">• CUDA (NVIDIA)</text><text x="1036" y="832" class="b">• ModelManager</text><text x="1036" y="854" class="b">• HuggingFace models cache</text><text x="1036" y="876" class="b m">• Volume: /models (persistent)</text>
+<path class="l tl" d="M660 636V758" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="672" y="700" class="s">redis:// (NodePort 30379)</text>
+<path class="l am" d="M1185 636V702H900V758" marker-end="url(#a)"/>
+<text x="1195" y="692" class="s">NFS mount (/data)</text>
+
+<!-- RIGHT -->
+<text x="1360" y="96" class="T" fill="#1E3A5F">DATA FLOW (CURRENT SETUP)</text>
+<rect x="1360" y="106" width="410" height="336" rx="6" class="box"/>
+<g class="b">
+<g font-size="11"><circle cx="1384" cy="136" r="11" fill="#1E3A5F"/><circle cx="1384" cy="188" r="11" fill="#1E3A5F"/><circle cx="1384" cy="240" r="11" fill="#1E3A5F"/><circle cx="1384" cy="292" r="11" fill="#1E3A5F"/><circle cx="1384" cy="344" r="11" fill="#1E3A5F"/><circle cx="1384" cy="396" r="11" fill="#1E3A5F"/></g>
+<g fill="#fff" font-size="12" font-weight="700" text-anchor="middle"><text x="1384" y="140">1</text><text x="1384" y="192">2</text><text x="1384" y="244">3</text><text x="1384" y="296">4</text><text x="1384" y="348">5</text><text x="1384" y="400">6</text></g>
+<g class="T"><text x="1406" y="140">Upload</text><text x="1406" y="192">Submit</text><text x="1406" y="244">Consume</text><text x="1406" y="296">Execute</text><text x="1406" y="348">Finish</text><text x="1406" y="400">Download</text></g>
+<g font-size="10.5" fill="#374151">
+<text x="1480" y="128">TUI → gpuq-api: POST /v1/uploads</text><text x="1480" y="143">Stores file at /data/inputs/&lt;uuid&gt;.&lt;ext&gt;</text>
+<text x="1480" y="176">TUI → gpuq-api: POST /v1/jobs. Validates, then</text><text x="1480" y="191">writes to Redis: HSET job:&lt;id&gt; + ZADD jobs:index</text><text x="1480" y="206">+ XADD jobs:&lt;type&gt;</text>
+<text x="1480" y="236">gpuq-worker reads from Redis streams</text><text x="1480" y="251">(XAUTOCLAIM / XREADGROUP)</text>
+<text x="1480" y="288">Worker runs ML model on GPU, updates progress</text><text x="1480" y="303">via HSET + PUBLISH (job:&lt;id&gt;:events)</text>
+<text x="1480" y="340">Worker writes result to /data/outputs/&lt;id&gt;.&lt;ext&gt;,</text><text x="1480" y="355">sets status=done, and XACKs the stream</text>
+<text x="1480" y="392">TUI → gpuq-api: GET /v1/jobs/{id}/result</text><text x="1480" y="407">Streams the output file back to the user</text>
+</g></g>
+<path d="M1370 158H1760M1370 210H1760M1370 262H1760M1370 314H1760M1370 366H1760" stroke="#E5E7EB"/>
+
+<text x="1360" y="470" class="T" fill="#1E3A5F">KEY INFRASTRUCTURE (HOMELAB)</text>
+<rect x="1360" y="480" width="410" height="168" rx="6" class="box"/>
+<g class="T"><text x="1376" y="506">Kubernetes</text><text x="1376" y="539">Ingress</text><text x="1376" y="572">Redis</text><text x="1376" y="605">Storage</text><text x="1376" y="638">GPU Worker</text></g>
+<g font-size="11" fill="#374151"><text x="1480" y="506">Talos v1.13.8, K8s v1.36.2</text><text x="1480" y="539">Traefik v3.7.11</text><text x="1480" y="572">StatefulSet (port 6379, NodePort 30379)</text><text x="1480" y="605">NFS (NAS: Debian/OMV), RWX via csi-driver-nfs</text><text x="1480" y="638">Docker on separate PC (NVIDIA GPU, CUDA)</text></g>
+<path d="M1370 518H1760M1370 551H1760M1370 584H1760M1370 617H1760" stroke="#E5E7EB"/>
+
+<text x="1360" y="676" class="T" fill="#1E3A5F">SUMMARY</text>
+<rect x="1360" y="686" width="410" height="222" rx="6" class="box"/>
+<g class="b" font-size="11.5">
+<text x="1376" y="710">• TUI (on PC) talks to gpuq-api over HTTPS (via Traefik).</text>
+<text x="1376" y="732">• gpuq-api runs in Kubernetes (2 replicas), handles auth,</text><text x="1388" y="747">files, queueing, SSE, and job/worker management.</text>
+<text x="1376" y="769">• Redis (in-cluster) is the central job queue and state store.</text>
+<text x="1376" y="791">• Worker runs on your GPU PC (Docker), consumes jobs, runs</text><text x="1388" y="806">ML models, updates Redis, and writes results to NFS storage.</text>
+<text x="1376" y="828">• Storage is a NAS (Debian/OMV) exported via NFS and</text><text x="1388" y="843">mounted in K8s via CSI (RWX).</text>
+</g>
+
+<!-- LEGEND -->
+<rect x="420" y="945" width="900" height="30" rx="4" class="box"/>
+<text x="436" y="965" class="T">Legend</text>
+<path class="l tl" d="M500 960H540" marker-end="url(#a)"/><text x="548" y="964" class="s">Network / API traffic (HTTPS, Redis)</text>
+<path class="l am" d="M780 960H820" marker-end="url(#a)"/><text x="828" y="964" class="s">NFS / storage traffic (POSIX mount)</text>
+<path class="l nv" d="M1050 960H1090" stroke-dasharray="5 3" marker-end="url(#a)"/><text x="1098" y="964" class="s">Optional / future</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo2OTJhM2E4My1jNmY0LTRlOTYtOWI5Yi1kM2YxMTliYzk3YjgAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaH/v88zOUFmXcer2NtGzJL0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDozNjEzNmM2ZS1jYzdkLTQ5ZmYtYTYzYS05Y2I0YTNhNWJkMGZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo2X4rLDJKtBVirE9p6g7EBwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggh18+c2evg/thIQ+qMfdbr3dSWKvxBG3mRurguOB/dPqkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaIk9KGcbnPYS9MS5kefZz4QAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIOFXHGeYzoNk6CXsTLLnjHOmIixvQ4a38lAF7e4iaxeNZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GTkaZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjY5MmEzYTgzLWM2ZjQtNGU5Ni05YjliLWQzZjExOWJjOTdiOC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmJkNzk3MzUyLWNhZTMtNGI0Yy04YWQyLWQ4ODljNmMwYjgwZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCHXz5zZ6+D+2EhD6ox91uvd1JYq/EEbeZG6uC44H90+qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg/fvKZlIVK1lQ3gWUcqwdDxjuoAK5QPnZc9mPqoFgulOiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggyJbyvz0ov0HAV9FNeMizTPfYm1q9KkN4u1YDEw49cEt0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQFmXeW/FxdbOoa9AwSjd3vpsaO7XOYu2tDwZFS9oGe1jg7Lp45zkEqQG4pg4qC16SA7VCF0vR/IpYYOMlxMOrq4=</c2pa:manifest></metadata></svg>
