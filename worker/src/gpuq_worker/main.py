@@ -6,6 +6,7 @@ import os
 import signal
 import threading
 import traceback
+from urllib.parse import urlparse
 
 import redis
 
@@ -13,11 +14,20 @@ from .config import Config
 from .handlers.base import Cancelled, JobContext, free_cuda_memory
 from .model_manager import ModelManager
 from .queue import Delivery, JobQueue, now_iso
+from .storage import StorageBackend, storage_from_config
 
 log = logging.getLogger("gpuq")
 
 
 def mount_ok(cfg: Config) -> bool:
+    if cfg.storage_url:
+        parsed = urlparse(cfg.storage_url)
+        if parsed.scheme in ("s3", "s3a"):
+            return True
+        if parsed.scheme == "file" and parsed.path:
+            return cfg.data_marker is None or os.path.exists(
+                os.path.join(parsed.path, cfg.data_marker)
+            )
     return cfg.data_marker is None or os.path.exists(os.path.join(cfg.data_dir, cfg.data_marker))
 
 
@@ -33,7 +43,13 @@ def gpu_stats() -> dict:
         return {}
 
 
-def process(q: JobQueue, models: ModelManager, cfg: Config, d: Delivery) -> None:
+def process(
+    q: JobQueue,
+    models: ModelManager,
+    cfg: Config,
+    d: Delivery,
+    storage: StorageBackend | None = None,
+) -> None:
     job = q.get_job(d.job_id)
     if not job:
         log.error("job %s has no state hash; dropping", d.job_id)
@@ -46,26 +62,34 @@ def process(q: JobQueue, models: ModelManager, cfg: Config, d: Delivery) -> None
 
     params = json.loads(job.get("params") or "{}")
     q.update(d.job_id, status="running", started_at=now_iso(), progress=0, error="")
-    ctx = JobContext(
-        job_id=d.job_id,
-        params=params,
-        input_path=os.path.join(cfg.data_dir, job["input_key"]) if job.get("input_key") else None,
-        output_dir=os.path.join(cfg.data_dir, "outputs"),
-        report_progress=lambda p: q.update(d.job_id, progress=round(p, 3)),
-        is_cancelled=lambda: q.is_cancel_requested(d.job_id),
-    )
+    store = storage or storage_from_config(cfg)
     try:
-        handler = models.acquire(job["type"], params)
-        result_key = handler.run(ctx)
-        latest = q.get_job(d.job_id)
-        if not latest:
-            log.info("job %s was purged while running; acking", d.job_id)
-        elif latest.get("status") == "cancelled" or q.is_cancel_requested(d.job_id):
-            q.update(d.job_id, status="cancelled", finished_at=now_iso())
-        else:
-            q.update(d.job_id, status="done", progress=1, result_key=result_key,
-                     finished_at=now_iso())
-        q.ack(d)
+        with store.job_workspace(d.job_id, job.get("input_key") or None) as ws:
+            ctx = JobContext(
+                job_id=d.job_id,
+                params=params,
+                input_path=ws.input_path,
+                output_dir=ws.output_dir,
+                report_progress=lambda p: q.update(d.job_id, progress=round(p, 3)),
+                is_cancelled=lambda: q.is_cancel_requested(d.job_id),
+            )
+            handler = models.acquire(job["type"], params)
+            result_key = handler.run(ctx)
+            latest = q.get_job(d.job_id)
+            if not latest:
+                log.info("job %s was purged while running; acking", d.job_id)
+            elif latest.get("status") == "cancelled" or q.is_cancel_requested(d.job_id):
+                q.update(d.job_id, status="cancelled", finished_at=now_iso())
+            else:
+                ws.publish_result(result_key)
+                q.update(
+                    d.job_id,
+                    status="done",
+                    progress=1,
+                    result_key=result_key,
+                    finished_at=now_iso(),
+                )
+            q.ack(d)
     except Cancelled:
         if q.get_job(d.job_id):
             q.update(d.job_id, status="cancelled", finished_at=now_iso())
@@ -101,6 +125,7 @@ def main() -> None:
     )
     q = JobQueue(r, cfg)
     q.ensure_groups()
+    storage = storage_from_config(cfg)
     models = ModelManager(cfg.idle_unload_s)
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -136,7 +161,7 @@ def main() -> None:
             if d is None:
                 models.unload_if_idle()
                 continue
-            process(q, models, cfg, d)
+            process(q, models, cfg, d, storage=storage)
         except (redis.ConnectionError, redis.TimeoutError):
             log.warning("redis unavailable, retrying in 5s")
             stop.wait(5)

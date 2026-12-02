@@ -520,6 +520,161 @@ pub struct StatusBanner {
     pub text: String,
 }
 
+/// Clamp a byte offset onto a valid UTF-8 character boundary within `s`.
+pub fn clamp_cursor(s: &str, cursor: usize) -> usize {
+    let mut pos = cursor.min(s.len());
+    while pos > 0 && !s.is_char_boundary(pos) {
+        pos -= 1;
+    }
+    pos
+}
+
+fn prev_char_boundary(s: &str, cursor: usize) -> usize {
+    let pos = clamp_cursor(s, cursor);
+    s[..pos].char_indices().next_back().map_or(0, |(i, _)| i)
+}
+
+fn next_char_boundary(s: &str, cursor: usize) -> usize {
+    let pos = clamp_cursor(s, cursor);
+    match s[pos..].chars().next() {
+        Some(ch) => pos + ch.len_utf8(),
+        None => s.len(),
+    }
+}
+
+fn prev_word_boundary(s: &str, cursor: usize) -> usize {
+    let pos = clamp_cursor(s, cursor);
+    let mut iter = s[..pos].char_indices().rev().peekable();
+    while iter.peek().is_some_and(|&(_, ch)| ch.is_whitespace()) {
+        iter.next();
+    }
+    let mut start = 0;
+    for (idx, ch) in iter {
+        if ch.is_whitespace() {
+            break;
+        }
+        start = idx;
+    }
+    start
+}
+
+fn next_word_boundary(s: &str, cursor: usize) -> usize {
+    let pos = clamp_cursor(s, cursor);
+    let mut iter = s[pos..].char_indices().peekable();
+    while iter.peek().is_some_and(|&(_, ch)| ch.is_whitespace()) {
+        iter.next();
+    }
+    while let Some(&(idx, ch)) = iter.peek() {
+        if ch.is_whitespace() {
+            return pos + idx;
+        }
+        iter.next();
+    }
+    s.len()
+}
+
+/// Apply cursor movement, readline deletion shortcuts, and text insertion to `buf`.
+/// Returns `true` if `buf` was modified.
+fn apply_text_edit(buf: &mut String, cursor: &mut usize, key: KeyEvent) -> bool {
+    *cursor = clamp_cursor(buf, *cursor);
+    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
+    let word_mod = ctrl || alt;
+
+    match key.code {
+        KeyCode::Left if word_mod => *cursor = prev_word_boundary(buf, *cursor),
+        KeyCode::Right if word_mod => *cursor = next_word_boundary(buf, *cursor),
+        KeyCode::Char('b') if alt => *cursor = prev_word_boundary(buf, *cursor),
+        KeyCode::Char('f') if alt => *cursor = next_word_boundary(buf, *cursor),
+        KeyCode::Left => *cursor = prev_char_boundary(buf, *cursor),
+        KeyCode::Right => *cursor = next_char_boundary(buf, *cursor),
+        KeyCode::Home => *cursor = 0,
+        KeyCode::End => *cursor = buf.len(),
+        KeyCode::Char('a') if ctrl => *cursor = 0,
+        KeyCode::Char('e') if ctrl => *cursor = buf.len(),
+        KeyCode::Char('w') if ctrl => {
+            let prev = prev_word_boundary(buf, *cursor);
+            if prev < *cursor {
+                buf.drain(prev..*cursor);
+                *cursor = prev;
+                return true;
+            }
+        }
+        KeyCode::Backspace if word_mod => {
+            let prev = prev_word_boundary(buf, *cursor);
+            if prev < *cursor {
+                buf.drain(prev..*cursor);
+                *cursor = prev;
+                return true;
+            }
+        }
+        KeyCode::Delete if word_mod => {
+            let next = next_word_boundary(buf, *cursor);
+            if *cursor < next {
+                buf.drain(*cursor..next);
+                return true;
+            }
+        }
+        KeyCode::Char('d') if alt => {
+            let next = next_word_boundary(buf, *cursor);
+            if *cursor < next {
+                buf.drain(*cursor..next);
+                return true;
+            }
+        }
+        KeyCode::Char('u') if ctrl => {
+            if *cursor > 0 {
+                buf.drain(..*cursor);
+                *cursor = 0;
+                return true;
+            }
+        }
+        KeyCode::Char('k') if ctrl => {
+            if *cursor < buf.len() {
+                buf.truncate(*cursor);
+                return true;
+            }
+        }
+        KeyCode::Backspace => {
+            if *cursor > 0 {
+                let prev = prev_char_boundary(buf, *cursor);
+                buf.drain(prev..*cursor);
+                *cursor = prev;
+                return true;
+            }
+        }
+        KeyCode::Char('h') if ctrl => {
+            if *cursor > 0 {
+                let prev = prev_char_boundary(buf, *cursor);
+                buf.drain(prev..*cursor);
+                *cursor = prev;
+                return true;
+            }
+        }
+        KeyCode::Delete => {
+            if *cursor < buf.len() {
+                let next = next_char_boundary(buf, *cursor);
+                buf.drain(*cursor..next);
+                return true;
+            }
+        }
+        KeyCode::Char('d') if ctrl => {
+            if *cursor < buf.len() {
+                let next = next_char_boundary(buf, *cursor);
+                buf.drain(*cursor..next);
+                return true;
+            }
+        }
+        KeyCode::Char(c) if !ctrl && !alt => {
+            buf.insert(*cursor, c);
+            *cursor += c.len_utf8();
+            return true;
+        }
+        _ => {}
+    }
+    false
+}
+
 pub struct App {
     pub api_url: String,
     pub results_dir: PathBuf,
@@ -550,6 +705,7 @@ pub struct App {
     pub image_picker: Picker,
     pub audio: AudioPlayer,
     pub submit: SubmitForm,
+    pub edit_cursor: usize,
     pub picker: Option<FilePicker>,
     pub result_view: Option<ResultView>,
     pub banner: Option<StatusBanner>,
@@ -593,6 +749,7 @@ impl App {
             image_picker,
             audio: AudioPlayer::default(),
             submit: SubmitForm::default(),
+            edit_cursor: 0,
             picker: None,
             result_view: None,
             banner: None,
@@ -757,18 +914,15 @@ impl App {
             }
             KeyCode::Esc => {
                 self.search_query.clear();
+                self.edit_cursor = 0;
                 self.sync_filtered_selection();
                 self.mode = InputMode::Normal;
             }
-            KeyCode::Backspace => {
-                self.search_query.pop();
-                self.sync_filtered_selection();
+            _ => {
+                if apply_text_edit(&mut self.search_query, &mut self.edit_cursor, key) {
+                    self.sync_filtered_selection();
+                }
             }
-            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                self.search_query.push(c);
-                self.sync_filtered_selection();
-            }
-            _ => {}
         }
         None
     }
@@ -890,22 +1044,25 @@ impl App {
         None
     }
 
+    fn enter_editing_mode(&mut self) {
+        if let Some(buf) = self.submit.active_text_mut() {
+            self.edit_cursor = buf.len();
+            self.mode = InputMode::Editing;
+        }
+    }
+
     fn handle_editing_key(&mut self, key: KeyEvent) -> Option<Command> {
         match key.code {
             KeyCode::Esc | KeyCode::Enter => {
                 self.mode = InputMode::Normal;
             }
-            KeyCode::Backspace => {
+            _ => {
+                let mut cursor = self.edit_cursor;
                 if let Some(buf) = self.submit.active_text_mut() {
-                    buf.pop();
+                    apply_text_edit(buf, &mut cursor, key);
+                    self.edit_cursor = cursor;
                 }
             }
-            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                if let Some(buf) = self.submit.active_text_mut() {
-                    buf.push(c);
-                }
-            }
-            _ => {}
         }
         None
     }
@@ -975,6 +1132,7 @@ impl App {
     fn handle_queue_key(&mut self, key: KeyEvent) -> Option<Command> {
         match key.code {
             KeyCode::Char('/') => {
+                self.edit_cursor = self.search_query.len();
                 self.mode = InputMode::Search;
             }
             KeyCode::Esc if !self.search_query.is_empty() => {
@@ -1147,11 +1305,7 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => self.submit.prev_field(),
             KeyCode::Left | KeyCode::Char('h') => self.cycle_focused_preset(false),
             KeyCode::Right | KeyCode::Char('l') => self.cycle_focused_preset(true),
-            KeyCode::Char('e') => {
-                if self.submit.active_text_mut().is_some() {
-                    self.mode = InputMode::Editing;
-                }
-            }
+            KeyCode::Char('e') => self.enter_editing_mode(),
             KeyCode::Char('f') => {
                 if self.submit.job_type == JobType::Transcribe {
                     self.open_picker();
@@ -1161,11 +1315,7 @@ impl App {
                 SubmitField::JobType => self.submit.cycle_job_type(true),
                 SubmitField::FilePath => self.open_picker(),
                 SubmitField::SubmitButton => return self.try_submit(),
-                _ => {
-                    if self.submit.active_text_mut().is_some() {
-                        self.mode = InputMode::Editing;
-                    }
-                }
+                _ => self.enter_editing_mode(),
             },
             _ => {}
         }
@@ -2088,5 +2238,59 @@ mod tests {
         let saved = std::fs::read_to_string(&cfg_path).unwrap();
         assert_eq!(saved, "theme = \"dracula\"\n");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn editing_supports_cursor_navigation_and_readline_shortcuts() {
+        let mut app = test_app();
+        app.tab = Tab::Submit;
+        app.submit.set_job_type(JobType::Image);
+        // Move focus onto PromptOrText.
+        while app.submit.focused_field() != SubmitField::PromptOrText {
+            app.handle_key(key(KeyCode::Down));
+        }
+        app.handle_key(key(KeyCode::Char('e')));
+        assert_eq!(app.mode, InputMode::Editing);
+
+        for ch in "neon owl city".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        assert_eq!(app.submit.prompt, "neon owl city");
+        assert_eq!(app.edit_cursor, "neon owl city".len());
+
+        // Move left by word (`Ctrl+Left`) and insert a word in the middle.
+        app.handle_key(KeyEvent::new(KeyCode::Left, KeyModifiers::CONTROL));
+        assert_eq!(app.edit_cursor, "neon owl ".len());
+        for ch in "cyber ".chars() {
+            app.handle_key(key(KeyCode::Char(ch)));
+        }
+        assert_eq!(app.submit.prompt, "neon owl cyber city");
+
+        // Move left 1 char onto the space before "city" and delete it forward (`Delete`).
+        app.handle_key(key(KeyCode::Left));
+        app.handle_key(key(KeyCode::Delete)); // deletes ' ' before "city"
+        assert_eq!(app.submit.prompt, "neon owl cybercity");
+
+        // `End` + `Ctrl+W` deletes the whole word "cybercity".
+        app.handle_key(key(KeyCode::End));
+        app.handle_key(KeyEvent::new(KeyCode::Char('w'), KeyModifiers::CONTROL));
+        assert_eq!(app.submit.prompt, "neon owl ");
+
+        // `Home` + `Right` + `Ctrl+K` deletes from cursor to end.
+        app.handle_key(key(KeyCode::Home));
+        for _ in 0..4 {
+            app.handle_key(key(KeyCode::Right));
+        }
+        app.handle_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL));
+        assert_eq!(app.submit.prompt, "neon");
+
+        // `Ctrl+U` clears the entire line before cursor.
+        app.handle_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+        assert_eq!(app.submit.prompt, "");
+        assert_eq!(app.edit_cursor, 0);
+
+        // Esc exits editing cleanly.
+        app.handle_key(key(KeyCode::Esc));
+        assert_eq!(app.mode, InputMode::Normal);
     }
 }

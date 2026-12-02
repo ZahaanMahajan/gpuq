@@ -8,7 +8,7 @@ license.workspace = true
 gpuq-types = { path = "../types" }
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "fs", "io-util"] }
-redis = { version = "0.27", default-features = false, features = ["tokio-comp", "connection-manager", "streams"] }
+redis = { version = "0.27", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "connection-manager", "streams"] }
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
@@ -19,8 +19,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 async-stream = "0.3"
 futures-util = "0.3"
 subtle = "2"
-tokio-util = { version = "0.7", features = ["io"] }
 thiserror = "2"
+bytes = "1"
+object_store = { version = "0.11", features = ["aws"] }
+url = "2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

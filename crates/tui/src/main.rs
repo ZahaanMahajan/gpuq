@@ -31,7 +31,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    let pf_guard = match port_forward::ensure_local_api(&mut cfg, args.no_port_forward).await {
+    let no_port_forward = cfg.no_port_forward;
+    let pf_guard = match port_forward::ensure_local_api(&mut cfg, no_port_forward).await {
         Ok(guard) => guard,
         Err(e) => {
             eprintln!("gpuq: {e}");

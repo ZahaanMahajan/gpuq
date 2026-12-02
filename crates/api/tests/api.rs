@@ -24,6 +24,7 @@ async fn app() -> Option<(Router, redis::aio::ConnectionManager, std::path::Path
         bind: "127.0.0.1:0".into(),
         job_ttl_secs: 60,
         data_dir: data_dir.clone(),
+        storage_url: None,
         max_upload_bytes: 1024 * 1024,
     })
     .await

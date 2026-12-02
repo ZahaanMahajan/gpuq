@@ -4,6 +4,7 @@ mod auth;
 mod error;
 mod metrics;
 mod routes;
+pub mod storage;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -16,6 +17,7 @@ use redis::aio::ConnectionManager;
 use tower_http::{limit::RequestBodyLimitLayer, trace::TraceLayer};
 
 pub use error::ApiError;
+pub use storage::Storage;
 
 /// Removes `.tmp-*` files in `dir` that have not been written to for `max_age`: leftovers from
 /// uploads whose connection vanished. Returns how many were removed.
@@ -48,8 +50,10 @@ pub struct Config {
     pub api_token: String,
     pub bind: String,
     pub job_ttl_secs: i64,
-    /// Shared NFS folder: `inputs/` is written here by uploads, `outputs/` by the worker.
+    /// Shared folder (`inputs/` and `outputs/`) used when `storage_url` is unset or `file://`.
     pub data_dir: PathBuf,
+    /// Optional object storage URL (`file:///data`, `s3://bucket`, `memory://`).
+    pub storage_url: Option<String>,
     pub max_upload_bytes: u64,
 }
 
@@ -68,6 +72,10 @@ impl Config {
             data_dir: std::env::var("DATA_DIR")
                 .unwrap_or_else(|_| "/data".into())
                 .into(),
+            storage_url: std::env::var("STORAGE_URL")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
             max_upload_bytes: std::env::var("MAX_UPLOAD_BYTES")
                 .ok()
                 .and_then(|v| v.parse().ok())
@@ -81,17 +89,23 @@ pub struct AppState {
     pub cfg: Arc<Config>,
     pub redis: ConnectionManager,
     pub client: redis::Client,
+    pub storage: Storage,
     pub metrics: Arc<metrics::ApiMetrics>,
 }
 
 impl AppState {
-    pub async fn connect(cfg: Config) -> Result<Self, redis::RedisError> {
-        let client = redis::Client::open(cfg.redis_url.as_str())?;
-        let redis = ConnectionManager::new(client.clone()).await?;
+    pub async fn connect(cfg: Config) -> Result<Self, String> {
+        let storage = Storage::from_config(cfg.storage_url.as_deref(), &cfg.data_dir)?;
+        let client = redis::Client::open(cfg.redis_url.as_str())
+            .map_err(|e| format!("invalid REDIS_URL: {e}"))?;
+        let redis = ConnectionManager::new(client.clone())
+            .await
+            .map_err(|e| format!("failed to connect to Redis: {e}"))?;
         Ok(Self {
             cfg: Arc::new(cfg),
             redis,
             client,
+            storage,
             metrics: Arc::new(metrics::ApiMetrics::default()),
         })
     }

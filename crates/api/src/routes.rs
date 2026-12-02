@@ -19,11 +19,9 @@ use gpuq_types::{
 use redis::AsyncCommands;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio::io::AsyncWriteExt;
-use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
-use crate::{ApiError, AppState};
+use crate::{storage::Storage, ApiError, AppState};
 
 const INDEX_KEY: &str = "jobs:index";
 
@@ -171,11 +169,7 @@ pub async fn submit_job(
 ) -> Result<impl IntoResponse, ApiError> {
     validate(&req)?;
     if let Some(key) = &req.input_key {
-        let is_file = tokio::fs::metadata(s.cfg.data_dir.join(key))
-            .await
-            .map(|m| m.is_file())
-            .unwrap_or(false);
-        if !is_file {
+        if !s.storage.exists(key).await? {
             return Err(ApiError::BadRequest(
                 "input file not found; upload it first with POST /v1/uploads".into(),
             ));
@@ -283,21 +277,15 @@ pub struct BulkDeleteQuery {
     files: bool,
 }
 
-async fn remove_job_files(data_dir: &std::path::Path, job: &Job) -> bool {
+async fn remove_job_files(storage: &Storage, job: &Job) -> bool {
     let mut removed = false;
     if let Some(ref key) = job.input_key {
-        if key.starts_with("inputs/")
-            && validate_key(key).is_ok()
-            && tokio::fs::remove_file(data_dir.join(key)).await.is_ok()
-        {
+        if key.starts_with("inputs/") && validate_key(key).is_ok() && storage.delete(key).await {
             removed = true;
         }
     }
     if let Some(ref key) = job.result_key {
-        if key.starts_with("outputs/")
-            && validate_key(key).is_ok()
-            && tokio::fs::remove_file(data_dir.join(key)).await.is_ok()
-        {
+        if key.starts_with("outputs/") && validate_key(key).is_ok() && storage.delete(key).await {
             removed = true;
         }
     }
@@ -328,7 +316,7 @@ async fn purge_job_entry(
         .ignore();
     let _: () = pipe.query_async(r).await?;
     let files_deleted = if delete_files {
-        remove_job_files(&s.cfg.data_dir, job).await
+        remove_job_files(&s.storage, job).await
     } else {
         false
     };
@@ -557,11 +545,7 @@ fn safe_ext(name: &str) -> Option<String> {
         .then_some(ext)
 }
 
-fn io_err(e: std::io::Error) -> ApiError {
-    ApiError::Internal(format!("storage: {e}"))
-}
-
-/// `POST /v1/uploads?name=speech.wav` with the raw file as the body (streamed to disk).
+/// `POST /v1/uploads?name=speech.wav` with the raw file as the body (streamed to storage).
 /// Returns the `input_key` to use when submitting a job.
 pub async fn upload(
     State(s): State<AppState>,
@@ -573,46 +557,17 @@ pub async fn upload(
         Some(ext) => format!("{id}.{ext}"),
         None => id.to_string(),
     };
-    let dir = s.cfg.data_dir.join("inputs");
-    let tmp = dir.join(format!(".tmp-{id}"));
-    let dest = dir.join(&file_name);
+    let key = format!("inputs/{file_name}");
+    let written = s
+        .storage
+        .put_stream(&key, body, s.cfg.max_upload_bytes)
+        .await?;
 
-    let mut file = tokio::fs::File::create(&tmp).await.map_err(io_err)?;
-    let mut stream = body.into_data_stream();
-    let mut written: u64 = 0;
-    let result: Result<(), ApiError> = async {
-        while let Some(chunk) = stream.next().await {
-            let chunk =
-                chunk.map_err(|e| ApiError::BadRequest(format!("upload interrupted: {e}")))?;
-            written += chunk.len() as u64;
-            if written > s.cfg.max_upload_bytes {
-                return Err(ApiError::PayloadTooLarge(format!(
-                    "upload exceeds {} bytes",
-                    s.cfg.max_upload_bytes
-                )));
-            }
-            file.write_all(&chunk).await.map_err(io_err)?;
-        }
-        if written == 0 {
-            return Err(ApiError::BadRequest("empty upload".into()));
-        }
-        file.flush().await.map_err(io_err)?;
-        file.sync_all().await.map_err(io_err)?; // make sure NFS has it before we report success
-        Ok(())
-    }
-    .await;
-    drop(file);
-    if let Err(e) = result {
-        let _ = tokio::fs::remove_file(&tmp).await;
-        return Err(e);
-    }
-    // Rename is atomic: the worker never sees a half-written input.
-    tokio::fs::rename(&tmp, &dest).await.map_err(io_err)?;
-    tracing::info!(input_key = %file_name, bytes = written, "upload stored");
+    tracing::info!(input_key = %key, bytes = written, "upload stored");
     Ok((
         StatusCode::CREATED,
         Json(UploadResponse {
-            input_key: format!("inputs/{file_name}"),
+            input_key: key,
             bytes: written,
         }),
     ))
@@ -658,10 +613,7 @@ pub async fn job_result(
     }
     validate_key(&key).map_err(|_| ApiError::Internal(format!("job {id}: bad result_key")))?;
 
-    let file = tokio::fs::File::open(s.cfg.data_dir.join(&key))
-        .await
-        .map_err(|_| ApiError::NotFound)?;
-    let len = file.metadata().await.map_err(io_err)?.len();
+    let (len, stream) = s.storage.get_stream(&key).await?;
     let name = key.rsplit('/').next().unwrap_or("result");
     let resp = Response::builder()
         .header(header::CONTENT_TYPE, content_type(&key))
@@ -670,7 +622,7 @@ pub async fn job_result(
             header::CONTENT_DISPOSITION,
             format!("attachment; filename=\"{name}\""),
         )
-        .body(Body::from_stream(ReaderStream::new(file)))
+        .body(Body::from_stream(stream))
         .map_err(|e| ApiError::Internal(e.to_string()))?;
     Ok(resp)
 }
@@ -734,8 +686,7 @@ mod tests {
     #[tokio::test]
     async fn remove_job_files_respects_boundaries() {
         let dir = std::env::temp_dir().join(format!("gpuq-rm-{}", Uuid::new_v4()));
-        std::fs::create_dir_all(dir.join("inputs")).unwrap();
-        std::fs::create_dir_all(dir.join("outputs")).unwrap();
+        let storage = Storage::from_local_dir(dir.clone()).unwrap();
         std::fs::write(dir.join("inputs/a.wav"), b"in").unwrap();
         std::fs::write(dir.join("outputs/a.json"), b"out").unwrap();
         std::fs::write(dir.join("keep.txt"), b"keep").unwrap();
@@ -746,12 +697,12 @@ mod tests {
             Some("inputs/../keep.txt".into()),
         );
         bad_job.result_key = Some("../keep.txt".into());
-        assert!(!remove_job_files(&dir, &bad_job).await);
+        assert!(!remove_job_files(&storage, &bad_job).await);
         assert!(dir.join("keep.txt").exists());
 
         let mut good_job = Job::new(JobType::Transcribe, json!({}), Some("inputs/a.wav".into()));
         good_job.result_key = Some("outputs/a.json".into());
-        assert!(remove_job_files(&dir, &good_job).await);
+        assert!(remove_job_files(&storage, &good_job).await);
         assert!(!dir.join("inputs/a.wav").exists());
         assert!(!dir.join("outputs/a.json").exists());
 

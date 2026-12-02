@@ -27,6 +27,8 @@ class Config:
     # File that must exist in DATA_DIR (created once on the NAS). While it is missing the NAS is
     # not mounted, and the worker takes no jobs instead of writing into an empty local folder.
     data_marker: str | None = None
+    storage_url: str | None = None
+    s3_endpoint_url: str | None = None
 
     @classmethod
     def from_env(cls) -> Config:
@@ -38,4 +40,12 @@ class Config:
             max_attempts=int(_env("MAX_ATTEMPTS", "3")),
             idle_unload_s=int(_env("IDLE_UNLOAD_S", "600")),
             data_marker=os.environ.get("DATA_MARKER") or None,
+            storage_url=(os.environ.get("STORAGE_URL") or "").strip() or None,
+            s3_endpoint_url=(
+                os.environ.get("S3_ENDPOINT_URL")
+                or os.environ.get("AWS_ENDPOINT_URL")
+                or os.environ.get("AWS_ENDPOINT")
+                or ""
+            ).strip()
+            or None,
         )

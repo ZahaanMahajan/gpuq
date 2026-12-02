@@ -15,9 +15,9 @@ use ratatui_image::StatefulImage;
 
 use crate::{
     app::{
-        estimate_job_eta, format_bytes, format_duration_short, format_relative_time,
-        format_timestamp, short_id, App, ConfirmAction, InputMode, InspectorTab, QueueFocus,
-        ResultContent, StatusKind, SubmitField, Tab,
+        clamp_cursor, estimate_job_eta, format_bytes, format_duration_short,
+        format_relative_time, format_timestamp, short_id, App, ConfirmAction, InputMode,
+        InspectorTab, QueueFocus, ResultContent, StatusKind, SubmitField, Tab,
     },
     theme::{Theme, ThemePreset},
 };
@@ -224,6 +224,45 @@ fn draw_queue(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     }
 }
 
+fn render_editable_spans(
+    text: &str,
+    cursor: usize,
+    editing: bool,
+    base_style: Style,
+    t: &Theme,
+    pad_edges: bool,
+) -> Vec<Span<'static>> {
+    let lead = if pad_edges { " " } else { "" };
+    if !editing {
+        return vec![Span::styled(format!("{lead}{text}{lead}"), base_style)];
+    }
+    let pos = clamp_cursor(text, cursor);
+    let before = &text[..pos];
+    let rest = &text[pos..];
+    let cursor_style = Style::default()
+        .bg(t.accent)
+        .fg(t.crust)
+        .add_modifier(Modifier::BOLD);
+    if let Some(ch) = rest.chars().next() {
+        let after = &rest[ch.len_utf8()..];
+        vec![
+            Span::styled(format!("{lead}{before}"), base_style),
+            Span::styled(ch.to_string(), cursor_style),
+            Span::styled(format!("{after}{lead}"), base_style),
+        ]
+    } else {
+        let mut end_style = Style::default().fg(t.accent);
+        if let Some(bg) = base_style.bg {
+            end_style = end_style.bg(bg);
+        }
+        vec![
+            Span::styled(format!("{lead}{before}"), base_style),
+            Span::styled("█", end_style),
+            Span::styled(lead.to_string(), base_style),
+        ]
+    }
+}
+
 fn draw_queue_toolbar(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let cols = Layout::default()
         .direction(Direction::Horizontal)
@@ -233,11 +272,19 @@ fn draw_queue_toolbar(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let searching = app.mode == InputMode::Search;
     let search_border = if searching { t.accent } else { t.surface1 };
     let search_line = if searching {
-        Line::from(vec![
-            Span::styled(" / ", Style::default().fg(t.accent).add_modifier(Modifier::BOLD)),
-            Span::styled(&app.search_query, Style::default().fg(t.text)),
-            Span::styled("█", Style::default().fg(t.accent)),
-        ])
+        let mut spans = vec![Span::styled(
+            " / ",
+            Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+        )];
+        spans.extend(render_editable_spans(
+            &app.search_query,
+            app.edit_cursor,
+            true,
+            Style::default().fg(t.text),
+            t,
+            false,
+        ));
+        Line::from(spans)
     } else if !app.search_query.is_empty() {
         Line::from(vec![
             Span::styled(" / ", Style::default().fg(t.accent)),
@@ -644,20 +691,23 @@ fn draw_submit(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
                 Line::from(type_spans)
             }
             SubmitField::FilePath => {
-                let val = if app.submit.file_path.is_empty() {
-                    "<press Enter or f to browse>".to_string()
-                } else {
-                    app.submit.file_path.clone()
-                };
-                let cursor = if is_focus && editing { "█" } else { "" };
-                Line::from(vec![
-                    marker,
-                    Span::styled("Audio    : ", label_style),
-                    Span::styled(
-                        format!(" {val}{cursor} "),
+                let mut spans = vec![marker, Span::styled("Audio    : ", label_style)];
+                if app.submit.file_path.is_empty() && !(is_focus && editing) {
+                    spans.push(Span::styled(
+                        " <press Enter or f to browse> ",
                         Style::default().bg(val_bg).fg(t.text),
-                    ),
-                ])
+                    ));
+                } else {
+                    spans.extend(render_editable_spans(
+                        &app.submit.file_path,
+                        app.edit_cursor,
+                        is_focus && editing,
+                        Style::default().bg(val_bg).fg(t.text),
+                        t,
+                        true,
+                    ));
+                }
+                Line::from(spans)
             }
             SubmitField::Model => {
                 let cursor = if is_focus && editing { "█" } else { "" };
@@ -687,28 +737,35 @@ fn draw_submit(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
                 } else {
                     "Prompt   : "
                 };
-                let (val, fg) = if app.submit.prompt.is_empty() && !(is_focus && editing) {
-                    ("<press Enter to type>".to_string(), t.muted)
+                let mut spans = vec![marker, Span::styled(label, label_style)];
+                if app.submit.prompt.is_empty() && !(is_focus && editing) {
+                    spans.push(Span::styled(
+                        " <press Enter to type> ",
+                        Style::default().bg(val_bg).fg(t.muted),
+                    ));
                 } else {
-                    (app.submit.prompt.clone(), t.text)
-                };
-                let cursor = if is_focus && editing { "█" } else { "" };
-                Line::from(vec![
-                    marker,
-                    Span::styled(label, label_style),
-                    Span::styled(format!(" {val}{cursor} "), Style::default().bg(val_bg).fg(fg)),
-                ])
+                    spans.extend(render_editable_spans(
+                        &app.submit.prompt,
+                        app.edit_cursor,
+                        is_focus && editing,
+                        Style::default().bg(val_bg).fg(t.text),
+                        t,
+                        true,
+                    ));
+                }
+                Line::from(spans)
             }
             SubmitField::Steps => {
-                let cursor = if is_focus && editing { "█" } else { "" };
-                Line::from(vec![
-                    marker,
-                    Span::styled("Steps    : ", label_style),
-                    Span::styled(
-                        format!(" {}{cursor} ", app.submit.steps),
-                        Style::default().bg(val_bg).fg(t.peach),
-                    ),
-                ])
+                let mut spans = vec![marker, Span::styled("Steps    : ", label_style)];
+                spans.extend(render_editable_spans(
+                    &app.submit.steps,
+                    app.edit_cursor,
+                    is_focus && editing,
+                    Style::default().bg(val_bg).fg(t.peach),
+                    t,
+                    true,
+                ));
+                Line::from(spans)
             }
             SubmitField::Size => {
                 let cursor = if is_focus && editing { "█" } else { "" };
@@ -755,17 +812,23 @@ fn draw_submit(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
                 ])
             }
             SubmitField::Seed => {
-                let (val, fg) = if app.submit.seed.is_empty() && !(is_focus && editing) {
-                    ("<random>".to_string(), t.muted)
+                let mut spans = vec![marker, Span::styled("Seed     : ", label_style)];
+                if app.submit.seed.is_empty() && !(is_focus && editing) {
+                    spans.push(Span::styled(
+                        " <random> ",
+                        Style::default().bg(val_bg).fg(t.muted),
+                    ));
                 } else {
-                    (app.submit.seed.clone(), t.peach)
-                };
-                let cursor = if is_focus && editing { "█" } else { "" };
-                Line::from(vec![
-                    marker,
-                    Span::styled("Seed     : ", label_style),
-                    Span::styled(format!(" {val}{cursor} "), Style::default().bg(val_bg).fg(fg)),
-                ])
+                    spans.extend(render_editable_spans(
+                        &app.submit.seed,
+                        app.edit_cursor,
+                        is_focus && editing,
+                        Style::default().bg(val_bg).fg(t.peach),
+                        t,
+                        true,
+                    ));
+                }
+                Line::from(spans)
             }
             SubmitField::SubmitButton => {
                 let btn_style = if app.submitting {
@@ -1455,7 +1518,12 @@ fn draw_footer(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     );
 
     let keycaps: &[(&str, &str)] = match app.mode {
-        InputMode::Editing => &[("Enter/Esc", "finish edit")],
+        InputMode::Editing => &[
+            ("←/→/Home/End", "move"),
+            ("Ctrl+W", "del word"),
+            ("Ctrl+U", "clear"),
+            ("Enter/Esc", "finish edit"),
+        ],
         InputMode::Search => &[
             ("type", "filter (@image/@tts/@music)"),
             ("Enter", "keep"),
@@ -1773,6 +1841,8 @@ Submit Tab:
   Up/Down / Left/Right    Move fields / cycle presets
   f or Ctrl+F             Open local File Picker (Transcribe)
   e or Enter              Edit active text field
+  ←/→, Ctrl+←/→, Home/End Move cursor by char/word while editing
+  Ctrl+W / Ctrl+U / Ctrl+K Delete word / before cursor / to end
   Ctrl+S                  Upload file (if needed) and submit job
 
 Result Tab:
@@ -2116,6 +2186,14 @@ mod tests {
             show_segments: false,
             scroll: 0,
         });
+        terminal.draw(|f| draw(f, &mut app)).unwrap();
+
+        app.tab = Tab::Submit;
+        app.submit.job_type = JobType::Image;
+        app.submit.focus = 2;
+        app.submit.prompt = "neon cyber owl".into();
+        app.edit_cursor = 5;
+        app.mode = InputMode::Editing;
         terminal.draw(|f| draw(f, &mut app)).unwrap();
 
         app.mode = InputMode::Help;

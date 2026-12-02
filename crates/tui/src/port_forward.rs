@@ -88,8 +88,8 @@ pub async fn ensure_local_api(
         .map_err(|e| {
             format!(
                 "failed to launch `kubectl port-forward`: {e}\n\
-                 Either ensure `kubectl` is available or switch to ingress via \
-                 `./scripts/gpuq-login.sh https://gpuq.zahaan.online`"
+                 Pass `--no-port-forward` (or `GPUQ_NO_PORT_FORWARD=1`) for non-k8s local APIs, \
+                 or point `--api` / `GPUQ_API` at your remote API URL."
             )
         })?;
 
@@ -153,6 +153,7 @@ mod tests {
             api_url: url,
             api_token: "test-token-0123456789".into(),
             insecure_tls: false,
+            no_port_forward: false,
             results_dir: PathBuf::from("/tmp"),
             poll_interval_ms: 1000,
             theme: crate::theme::ThemePreset::default(),

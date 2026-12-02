@@ -14,21 +14,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let cfg = Config::from_env()?;
     let bind = cfg.bind.clone();
-    for sub in ["inputs", "outputs"] {
-        let dir = cfg.data_dir.join(sub);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("cannot use {}: {e}", dir.display()))?;
-    }
-    let inputs = cfg.data_dir.join("inputs");
-    tokio::spawn(async move {
-        loop {
-            let n = cleanup_stale_uploads(&inputs, Duration::from_secs(3600)).await;
-            if n > 0 {
-                tracing::info!(removed = n, "removed stale upload temp files");
-            }
-            tokio::time::sleep(Duration::from_secs(3600)).await;
-        }
-    });
     let state = AppState::connect(cfg).await?;
+    tracing::info!(storage = state.storage.backend_name(), "storage initialized");
+    if let Some(local_dir) = state.storage.local_dir() {
+        let inputs = local_dir.join("inputs");
+        tokio::spawn(async move {
+            loop {
+                let n = cleanup_stale_uploads(&inputs, Duration::from_secs(3600)).await;
+                if n > 0 {
+                    tracing::info!(removed = n, "removed stale upload temp files");
+                }
+                tokio::time::sleep(Duration::from_secs(3600)).await;
+            }
+        });
+    }
     let listener = TcpListener::bind(&bind).await?;
     tracing::info!("listening on {bind}");
     axum::serve(listener, build_router(state))

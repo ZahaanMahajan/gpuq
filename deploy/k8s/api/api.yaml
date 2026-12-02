@@ -24,6 +24,11 @@ spec:
           image: ghcr.io/CHANGE_ME/gpuq-api:latest   # set via `make deploy-api IMAGE=...`
           imagePullPolicy: Always
           env:
+            # In-cluster homelab Redis (default).
+            # To use external/cloud Redis (AWS ElastiCache, Azure Cache, GCP Memorystore),
+            # remove REDIS_PASSWORD and point REDIS_URL at a Secret (`rediss://...`):
+            #   - name: REDIS_URL
+            #     valueFrom: { secretKeyRef: { name: gpuq-api, key: redis_url } }
             - name: REDIS_PASSWORD            # must be defined before REDIS_URL uses it
               valueFrom: { secretKeyRef: { name: redis-auth, key: password } }
             - name: REDIS_URL                 # password must be URL-safe (use `openssl rand -hex`)

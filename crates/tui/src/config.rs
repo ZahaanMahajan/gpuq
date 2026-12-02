@@ -11,7 +11,7 @@ const DEFAULT_POLL_MS: u64 = 1000;
 #[derive(Debug, Parser)]
 #[command(name = "gpuq", about = "Terminal UI client for the gpuq job queue")]
 pub struct CliArgs {
-    /// API base URL (e.g. https://gpuq.zahaan.online or http://localhost:8080)
+    /// API base URL (e.g. https://gpuq.example.com or http://localhost:8080)
     #[arg(long, env = "GPUQ_API")]
     pub api: Option<String>,
 
@@ -36,7 +36,7 @@ pub struct CliArgs {
     pub poll_ms: Option<u64>,
 
     /// Do not automatically run `kubectl port-forward` for http://localhost:PORT
-    #[arg(long)]
+    #[arg(long, env = "GPUQ_NO_PORT_FORWARD")]
     pub no_port_forward: bool,
 
     /// Color theme preset (catppuccin-mocha, catppuccin-latte, tokyo-night,
@@ -70,6 +70,7 @@ pub struct TuiConfig {
     pub api_url: String,
     pub api_token: String,
     pub insecure_tls: bool,
+    pub no_port_forward: bool,
     pub results_dir: PathBuf,
     pub poll_interval_ms: u64,
     pub theme: ThemePreset,
@@ -84,6 +85,7 @@ struct TomlFile {
     #[serde(alias = "token")]
     api_token: Option<String>,
     insecure_tls: Option<bool>,
+    no_port_forward: Option<bool>,
     results_dir: Option<String>,
     poll_interval_ms: Option<u64>,
     theme: Option<String>,
@@ -94,6 +96,7 @@ struct FileConfig {
     api_url: Option<String>,
     api_token: Option<String>,
     insecure_tls: Option<bool>,
+    no_port_forward: Option<bool>,
     results_dir: Option<String>,
     poll_interval_ms: Option<u64>,
     theme: Option<String>,
@@ -105,6 +108,7 @@ impl FileConfig {
             api_url: self.api_url.or(fallback.api_url),
             api_token: self.api_token.or(fallback.api_token),
             insecure_tls: self.insecure_tls.or(fallback.insecure_tls),
+            no_port_forward: self.no_port_forward.or(fallback.no_port_forward),
             results_dir: self.results_dir.or(fallback.results_dir),
             poll_interval_ms: self.poll_interval_ms.or(fallback.poll_interval_ms),
             theme: self.theme.or(fallback.theme),
@@ -137,6 +141,9 @@ fn parse_kv_config(raw: &str) -> FileConfig {
             }
             "GPUQ_INSECURE" => {
                 cfg.insecure_tls = Some(is_truthy(val));
+            }
+            "GPUQ_NO_PORT_FORWARD" => {
+                cfg.no_port_forward = Some(is_truthy(val));
             }
             "GPUQ_OUT_DIR" => cfg.results_dir = Some(val.to_string()),
             _ => {}
@@ -181,6 +188,7 @@ fn load_config_file(path: &Path) -> Result<FileConfig, ConfigError> {
             api_url: parsed.api_url,
             api_token: parsed.api_token,
             insecure_tls: parsed.insecure_tls,
+            no_port_forward: parsed.no_port_forward,
             results_dir: parsed.results_dir,
             poll_interval_ms: parsed.poll_interval_ms,
             theme: parsed.theme,
@@ -191,6 +199,7 @@ fn load_config_file(path: &Path) -> Result<FileConfig, ConfigError> {
         if parsed.api_url.is_some()
             || parsed.api_token.is_some()
             || parsed.insecure_tls.is_some()
+            || parsed.no_port_forward.is_some()
             || parsed.results_dir.is_some()
             || parsed.poll_interval_ms.is_some()
             || parsed.theme.is_some()
@@ -199,6 +208,7 @@ fn load_config_file(path: &Path) -> Result<FileConfig, ConfigError> {
                 api_url: parsed.api_url,
                 api_token: parsed.api_token,
                 insecure_tls: parsed.insecure_tls,
+                no_port_forward: parsed.no_port_forward,
                 results_dir: parsed.results_dir,
                 poll_interval_ms: parsed.poll_interval_ms,
                 theme: parsed.theme,
@@ -296,6 +306,7 @@ impl TuiConfig {
             env_curl_opts.is_some_and(has_insecure_flag) || env_insecure.is_some_and(is_truthy);
         let insecure_tls =
             args.insecure || env_wants_insecure || file_cfg.insecure_tls.unwrap_or(false);
+        let no_port_forward = args.no_port_forward || file_cfg.no_port_forward.unwrap_or(false);
 
         let default_results = home
             .map(|h| h.join("gpuq-results"))
@@ -335,6 +346,7 @@ impl TuiConfig {
             api_url,
             api_token,
             insecure_tls,
+            no_port_forward,
             results_dir,
             poll_interval_ms,
             theme,
@@ -507,5 +519,32 @@ mod tests {
                 "theme = \"ignore\"\n",
             )
         );
+    }
+
+    #[test]
+    fn parses_no_port_forward_from_toml_and_kv() {
+        let dir = std::env::temp_dir().join(format!("gpuq-cfg-nopf-{}", uuid::Uuid::new_v4()));
+        let kv_path = dir.join("config");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            &kv_path,
+            "GPUQ_API=http://localhost:8080\nGPUQ_TOKEN=secret\nGPUQ_NO_PORT_FORWARD=1\n",
+        )
+        .unwrap();
+        let mut args = empty_args();
+        args.config = Some(kv_path);
+        let cfg = TuiConfig::resolve(&args, Some(&dir), Some(&dir), None, None).unwrap();
+        assert!(cfg.no_port_forward);
+
+        let toml_path = dir.join("config.toml");
+        std::fs::write(
+            &toml_path,
+            "api_url = \"http://localhost:8080\"\napi_token = \"secret\"\nno_port_forward = true\n",
+        )
+        .unwrap();
+        args.config = Some(toml_path);
+        let cfg = TuiConfig::resolve(&args, Some(&dir), Some(&dir), None, None).unwrap();
+        assert!(cfg.no_port_forward);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

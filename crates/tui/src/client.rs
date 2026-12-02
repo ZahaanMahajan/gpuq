@@ -399,6 +399,7 @@ mod tests {
             api_url: base_url,
             api_token: "test-token-0123456789".into(),
             insecure_tls: false,
+            no_port_forward: false,
             results_dir: PathBuf::from("/tmp"),
             poll_interval_ms: 1000,
             theme: crate::theme::ThemePreset::default(),
