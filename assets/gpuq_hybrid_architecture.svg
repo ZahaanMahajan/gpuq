@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1080" width="3600" height="2160" font-family="'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<defs><filter id="sh" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#1F2937" flood-opacity="0.12"/></filter>
+<marker id="env" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#1E3A5F"/></marker>
+<marker id="snv" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#1E3A5F"/></marker>
+<marker id="erd" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#C0392B"/></marker>
+<marker id="srd" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#C0392B"/></marker>
+<marker id="egr" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#2E7D32"/></marker>
+<marker id="sgr" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#2E7D32"/></marker>
+<marker id="etl" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#0F766E"/></marker>
+<marker id="stl" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#0F766E"/></marker>
+<marker id="egy" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#6B7280"/></marker>
+<marker id="sgy" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#6B7280"/></marker>
+<marker id="epu" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#7C3AED"/></marker>
+<marker id="spu" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#7C3AED"/></marker>
+<marker id="eam" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="12" refY="7" orient="auto"><path d="M0,1 L13,7 L0,13 Z" fill="#B7791F"/></marker>
+<marker id="sam" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" refX="2" refY="7" orient="auto"><path d="M14,1 L1,7 L14,13 Z" fill="#B7791F"/></marker>
+</defs>
+<rect width="1800" height="1080" fill="#F4F6F9"/>
+<text x="40" y="52" font-size="32" font-weight="700" fill="#1E3A5F" text-anchor="start">GPUQ – Hybrid Cloud Architecture</text>
+<text x="40" y="80" font-size="14.5" font-weight="400" fill="#4B5563" text-anchor="start">AWS control plane  +  Homelab GPU worker  ·  Rust TUI · Rust API · Redis · Tailscale bridge · Python CUDA worker</text>
+<rect x="1260" y="30" width="500" height="56" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.2"/>
+<text x="1510" y="54" font-size="14" font-weight="700" fill="#1F2937" text-anchor="middle">Environment: AWS (control plane) + Homelab (GPU)</text>
+<text x="1510" y="74" font-size="12" font-weight="400" fill="#6B7280" text-anchor="middle">ALB · ECS Fargate · ElastiCache · S3 · Bridge EC2 · Tailscale</text>
+<rect x="40" y="110" width="1190" height="78" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<text x="60" y="136" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">Your PC / Laptop</text>
+<rect x="60" y="146" width="200" height="34" rx="6" fill="#E8F3EC" stroke="#2E7D32" stroke-width="1.5"/>
+<text x="160" y="168" font-size="14" font-weight="700" fill="#1F2937" text-anchor="middle">gpuq (Rust TUI)</text>
+<text x="290" y="138" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Upload files, submit jobs (transcribe, image, tts, music)</text>
+<text x="290" y="157" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Live progress via SSE · inline image preview · WAV playback</text>
+<text x="290" y="176" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Optional auto kubectl port-forward for localhost homelab setups</text>
+<rect x="40" y="235" width="1190" height="510" rx="10" fill="#EEF1F6" stroke="#232F3E" stroke-width="2.2"/>
+<path d="M50,235 H1220 A10,10 0 0 1 1230,245 V265 H40 V245 A10,10 0 0 1 50,235 Z" fill="#232F3E"/>
+<text x="60" y="256" font-size="15" font-weight="700" fill="#fff" text-anchor="start">AWS Cloud</text>
+<rect x="60" y="282" width="840" height="443" rx="10" fill="#fff" stroke="#7C3AED" stroke-width="2"/>
+<text x="80" y="306" font-size="14" font-weight="700" fill="#6D28D9" text-anchor="start">VPC</text>
+<rect x="80" y="318" width="800" height="76" rx="8" fill="#E8F1FB" stroke="#60A5FA" stroke-width="1.3"/>
+<text x="96" y="338" font-size="12" font-weight="600" fill="#2563EB" text-anchor="start">Public subnets (AZ-a, AZ-b)</text>
+<rect x="640" y="342" width="210" height="44" rx="8" fill="#fff" stroke="#2563EB" stroke-width="1.8"/>
+<text x="745" y="362" font-size="13.5" font-weight="700" fill="#1F2937" text-anchor="middle">Application Load Balancer</text>
+<text x="745" y="378" font-size="11.5" font-weight="400" fill="#6B7280" text-anchor="middle">HTTPS · ACM TLS · /readyz</text>
+<text x="96" y="368" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">alb_sg: 80/443 in from allowed CIDRs</text>
+<text x="96" y="384" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">egress 8080 → api_sg only</text>
+<rect x="80" y="408" width="800" height="300" rx="8" fill="#F5F3FF" stroke="#A78BFA" stroke-width="1.3"/>
+<text x="96" y="428" font-size="12" font-weight="600" fill="#6D28D9" text-anchor="start">Private subnets (AZ-a, AZ-b)</text>
+<rect x="100" y="440" width="210" height="170" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<path d="M108,440 H106 A8,8 0 0 0 100,448 V602 A8,8 0 0 0 106,610 H108 Z" fill="#7C3AED"/>
+<text x="120" y="466" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">Bridge EC2</text>
+<text x="120" y="485" font-size="12" font-weight="400" fill="#6B7280" text-anchor="start">Tailscale subnet router</text>
+<text x="120" y="510" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Zero inbound rules</text>
+<text x="120" y="529" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Egress 6379 → Redis</text>
+<text x="120" y="548" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• DNS 53 → VPC resolver</text>
+<text x="120" y="567" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• 443 · 41641 · 3478 UDP</text>
+<text x="120" y="586" font-size="13" font-weight="400" fill="#374151" text-anchor="start">bridge_sg · SSM managed</text>
+<rect x="370" y="440" width="210" height="170" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<path d="M378,440 H376 A8,8 0 0 0 370,448 V602 A8,8 0 0 0 376,610 H378 Z" fill="#C0392B"/>
+<text x="390" y="466" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">ElastiCache Redis</text>
+<text x="390" y="485" font-size="12" font-weight="400" fill="#6B7280" text-anchor="start">rediss:// · auth token</text>
+<text x="390" y="510" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">jobs:{type}  jobs:dead</text>
+<text x="390" y="529" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">job:{id}  jobs:index</text>
+<text x="390" y="548" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">job:{id}:events</text>
+<text x="390" y="567" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">worker:{name}</text>
+<text x="390" y="586" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">redis_sg: 6379 only</text>
+<rect x="640" y="440" width="210" height="170" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<path d="M648,440 H646 A8,8 0 0 0 640,448 V602 A8,8 0 0 0 646,610 H648 Z" fill="#0F766E"/>
+<text x="660" y="466" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">gpuq-api</text>
+<text x="660" y="485" font-size="12" font-weight="400" fill="#6B7280" text-anchor="start">Rust / Axum · ECS Fargate</text>
+<text x="660" y="510" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Bearer auth</text>
+<text x="660" y="529" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Upload / result gateway</text>
+<text x="660" y="548" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Job validation + pipeline</text>
+<text x="660" y="567" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• SSE from Pub/Sub</text>
+<text x="660" y="586" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• /healthz /readyz /metrics</text>
+<rect x="370" y="638" width="210" height="62" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" stroke-dasharray="6 4" filter="url(#sh)"/>
+<path d="M378,638 H376 A8,8 0 0 0 370,646 V692 A8,8 0 0 0 376,700 H378 Z" fill="#9CA3AF"/>
+<text x="390" y="664" font-size="15" font-weight="700" fill="#6B7280" text-anchor="start">ECS GPU worker (optional)</text>
+<text x="390" y="690" font-size="13" font-weight="400" fill="#374151" text-anchor="start">ecs_worker_sg · EC2 g5/g6</text>
+<rect x="930" y="282" width="280" height="443" rx="10" fill="#fff" stroke="#2E7D32" stroke-width="2"/>
+<text x="1070" y="308" font-size="15" font-weight="700" fill="#1F2937" text-anchor="middle">Amazon S3</text>
+<text x="1070" y="326" font-size="12" font-weight="400" fill="#6B7280" text-anchor="middle">gpuq-data bucket</text>
+<rect x="950" y="344" width="240" height="104" rx="8" fill="#E8F3EC" stroke="#2E7D32" stroke-width="1.3"/>
+<text x="1070" y="370" font-size="14" font-weight="700" fill="#1F2937" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">inputs/</text>
+<text x="1070" y="392" font-size="12.5" font-weight="400" fill="#374151" text-anchor="middle">API writes · Worker reads</text>
+<text x="1070" y="412" font-size="12" font-weight="400" fill="#6B7280" text-anchor="middle">Worker: no delete, no list</text>
+<rect x="950" y="462" width="240" height="104" rx="8" fill="#E8F3EC" stroke="#2E7D32" stroke-width="1.3"/>
+<text x="1070" y="488" font-size="14" font-weight="700" fill="#1F2937" text-anchor="middle" font-family="Menlo,Consolas,'DejaVu Sans Mono',monospace">outputs/</text>
+<text x="1070" y="510" font-size="12.5" font-weight="400" fill="#374151" text-anchor="middle">Worker writes · API reads</text>
+<text x="1070" y="530" font-size="12" font-weight="400" fill="#6B7280" text-anchor="middle">API cannot write outputs</text>
+<text x="1070" y="600" font-size="12.5" font-weight="400" fill="#374151" text-anchor="middle">Gateway Endpoint (private path)</text>
+<text x="1070" y="620" font-size="12.5" font-weight="400" fill="#374151" text-anchor="middle">Prefix-scoped IAM per role</text>
+<text x="1070" y="640" font-size="12.5" font-weight="400" fill="#374151" text-anchor="middle">Lifecycle expiry of old objects</text>
+<rect x="40" y="805" width="1190" height="240" rx="10" fill="#F0FDF4" stroke="#2E7D32" stroke-width="2.2"/>
+<path d="M50,805 H1220 A10,10 0 0 1 1230,815 V833 H40 V815 A10,10 0 0 1 50,805 Z" fill="#DCFCE7"/>
+<text x="60" y="825" font-size="14.5" font-weight="700" fill="#166534" text-anchor="start">Homelab (Docker host) · worker/docker-compose.aws.yml</text>
+<rect x="60" y="848" width="330" height="182" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<path d="M68,848 H66 A8,8 0 0 0 60,856 V1022 A8,8 0 0 0 66,1030 H68 Z" fill="#2E7D32"/>
+<text x="80" y="874" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">gpuq-worker</text>
+<text x="80" y="893" font-size="12" font-weight="400" fill="#6B7280" text-anchor="start">Python 3 · CUDA</text>
+<text x="80" y="918" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• XAUTOCLAIM → XREADGROUP</text>
+<text x="80" y="937" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• 3 attempts → jobs:dead</text>
+<text x="80" y="956" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• 5 s nvidia-smi heartbeat</text>
+<text x="80" y="975" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• OOM + cancel cleanup</text>
+<rect x="80" y="988" width="290" height="30" rx="6" fill="#DCFCE7" stroke="#2E7D32" stroke-width="1.5"/>
+<text x="225" y="1008" font-size="14" font-weight="700" fill="#166534" text-anchor="middle">NVIDIA RTX 4070 Ti</text>
+<rect x="420" y="848" width="340" height="182" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<path d="M428,848 H426 A8,8 0 0 0 420,856 V1022 A8,8 0 0 0 426,1030 H428 Z" fill="#9CA3AF"/>
+<text x="440" y="874" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">Models &amp; Runtime</text>
+<text x="440" y="893" font-size="12" font-weight="400" fill="#6B7280" text-anchor="start">Lazy-registered handlers</text>
+<text x="440" y="918" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• whisper · image · tts · music</text>
+<text x="440" y="937" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• flux-schnell NF4 · sdxl · flux-dev</text>
+<text x="440" y="956" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• kokoro-82m · musicgen · stable-audio</text>
+<text x="440" y="975" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• HF cache  worker_hf-cache → /models</text>
+<text x="440" y="994" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• S3 scratch /tmp/gpuq-&lt;job&gt;-* (cleaned)</text>
+<rect x="800" y="848" width="410" height="182" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<path d="M808,848 H806 A8,8 0 0 0 800,856 V1022 A8,8 0 0 0 806,1030 H808 Z" fill="#9CA3AF"/>
+<text x="820" y="874" font-size="15" font-weight="700" fill="#1F2937" text-anchor="start">IAM role: rtx4070ti-worker</text>
+<text x="820" y="893" font-size="12" font-weight="400" fill="#6B7280" text-anchor="start">Least privilege</text>
+<text x="820" y="918" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• s3:GetObject on inputs/*</text>
+<text x="820" y="937" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• s3:PutObject + multipart on outputs/*</text>
+<text x="820" y="956" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• No DeleteObject, no bucket listing</text>
+<text x="820" y="975" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• No non-S3 permissions</text>
+<text x="820" y="994" font-size="13" font-weight="400" fill="#374151" text-anchor="start">• Secrets in worker/.env.aws (chmod 600)</text>
+<path d="M745,188 L745,342" fill="none" stroke="#1E3A5F" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#snv)" marker-end="url(#env)"/>
+<text x="762" y="214" font-size="13" font-weight="700" fill="#1E3A5F" text-anchor="start">HTTPS 443 · Bearer token</text>
+<text x="762" y="230" font-size="12" font-weight="400" fill="#4B5563" text-anchor="start">JSON API · file streams · SSE (/events)</text>
+<path d="M745,386 L745,440" fill="none" stroke="#1E3A5F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#env)"/>
+<rect x="723.12" y="401" width="43.760000000000005" height="24" rx="12" fill="#fff" stroke="#1E3A5F" stroke-width="1.2"/>
+<text x="745" y="417.5" font-size="11.5" font-weight="600" fill="#1E3A5F" text-anchor="middle">8080</text>
+<path d="M640,525 L580,525" fill="none" stroke="#C0392B" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#srd)" marker-end="url(#erd)"/>
+<rect x="588.68" y="493" width="42.64" height="24" rx="12" fill="#fff" stroke="#C0392B" stroke-width="1.2"/>
+<text x="610" y="509.5" font-size="11" font-weight="600" fill="#C0392B" text-anchor="middle">6379</text>
+<path d="M370,525 L310,525" fill="none" stroke="#C0392B" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#srd)" marker-end="url(#erd)"/>
+<rect x="318.68" y="493" width="42.64" height="24" rx="12" fill="#fff" stroke="#C0392B" stroke-width="1.2"/>
+<text x="340" y="509.5" font-size="11" font-weight="600" fill="#C0392B" text-anchor="middle">6379</text>
+<path d="M475,640 L475,610" fill="none" stroke="#B7791F" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#eam)"/>
+<path d="M850,525 L930,525" fill="none" stroke="#2E7D32" stroke-width="2.4" stroke-linejoin="round" marker-start="url(#sgr)" marker-end="url(#egr)"/>
+<rect x="862.52" y="491" width="54.96" height="24" rx="12" fill="#fff" stroke="#2E7D32" stroke-width="1.2"/>
+<text x="890" y="507.5" font-size="11" font-weight="600" fill="#2E7D32" text-anchor="middle">S3 API</text>
+<path d="M205,610 L205,848" fill="none" stroke="#0F766E" stroke-width="3.2" stroke-linejoin="round" marker-start="url(#stl)" marker-end="url(#etl)"/>
+<rect x="122.5" y="763" width="165.0" height="24" rx="12" fill="#fff" stroke="#0F766E" stroke-width="1.2"/>
+<text x="205" y="779.5" font-size="12.5" font-weight="600" fill="#0F766E" text-anchor="middle">Tailscale (WireGuard)</text>
+<text x="222" y="796" font-size="11.5" font-weight="400" fill="#4B5563" text-anchor="start">encrypted tunnel · Redis 6379</text>
+<path d="M1070,848 L1070,725" fill="none" stroke="#2E7D32" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#egr)"/>
+<rect x="1013.96" y="763" width="112.08000000000001" height="24" rx="12" fill="#fff" stroke="#2E7D32" stroke-width="1.2"/>
+<text x="1070" y="779.5" font-size="12" font-weight="600" fill="#2E7D32" text-anchor="middle">S3 · HTTPS 443</text>
+<text x="1260" y="110" font-size="15" font-weight="700" fill="#1E3A5F" text-anchor="start">END-TO-END JOB LIFECYCLE</text>
+<rect x="1260" y="122" width="500" height="490" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="1290" cy="152" r="13" fill="#1E3A5F"/>
+<text x="1290" y="157" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="1316" y="148" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Upload</text>
+<text x="1316" y="167" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">POST /v1/uploads → inputs/{uuid}-{name} · 201 {input_key}</text>
+<line x1="1290" y1="166" x2="1290" y2="194" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="210" r="13" fill="#0F766E"/>
+<text x="1290" y="215" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="1316" y="206" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Submit</text>
+<text x="1316" y="225" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">POST /v1/jobs → verify key · HSET + ZADD + XADD · 202 queued</text>
+<line x1="1290" y1="224" x2="1290" y2="252" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="268" r="13" fill="#C0392B"/>
+<text x="1290" y="273" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="1316" y="264" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Consume</text>
+<text x="1316" y="283" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">Worker over Tailscale: XAUTOCLAIM / XREADGROUP (gpu-workers)</text>
+<line x1="1290" y1="282" x2="1290" y2="310" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="326" r="13" fill="#7C3AED"/>
+<text x="1290" y="331" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<text x="1316" y="322" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Stage input</text>
+<text x="1316" y="341" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">S3: download to /tmp scratch · file://: read /data</text>
+<line x1="1290" y1="340" x2="1290" y2="368" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="384" r="13" fill="#2E7D32"/>
+<text x="1290" y="389" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<text x="1316" y="380" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Execute</text>
+<text x="1316" y="399" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">GPU inference · HSET progress + PUBLISH job:{id}:events</text>
+<line x1="1290" y1="398" x2="1290" y2="426" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="442" r="13" fill="#0F766E"/>
+<text x="1290" y="447" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<text x="1316" y="438" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Stream progress</text>
+<text x="1316" y="457" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">Redis Pub/Sub → API → SSE (/events) → TUI</text>
+<line x1="1290" y1="456" x2="1290" y2="484" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="500" r="13" fill="#B7791F"/>
+<text x="1290" y="505" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<text x="1316" y="496" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Finish</text>
+<text x="1316" y="515" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">Write outputs/{id}.ext · status=done · result_key · XACK</text>
+<line x1="1290" y1="514" x2="1290" y2="542" stroke="#D1D5DB" stroke-width="2"/>
+<circle cx="1290" cy="558" r="13" fill="#1E3A5F"/>
+<text x="1290" y="563" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<text x="1316" y="554" font-size="14" font-weight="700" fill="#1F2937" text-anchor="start">Download</text>
+<text x="1316" y="573" font-size="12.5" font-weight="400" fill="#4B5563" text-anchor="start">GET /v1/jobs/{id}/result → saved to ~/gpuq-results/</text>
+<text x="1260" y="648" font-size="15" font-weight="700" fill="#1E3A5F" text-anchor="start">SECURITY &amp; LEAST PRIVILEGE</text>
+<rect x="1260" y="660" width="500" height="300" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.5" filter="url(#sh)"/>
+<text x="1280" y="688" font-size="13.5" font-weight="700" fill="#2563EB" text-anchor="start">Security groups</text>
+<text x="1280" y="707" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">alb_sg → api_sg (8080) → redis_sg (6379, TLS + auth)</text>
+<text x="1280" y="726" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">bridge_sg: no inbound · egress Redis, DNS, 443, 41641, 3478</text>
+<text x="1280" y="758" font-size="13.5" font-weight="700" fill="#6D28D9" text-anchor="start">IAM roles</text>
+<text x="1280" y="777" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">api_execution: ECR, logs, exact secret ARNs only</text>
+<text x="1280" y="796" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">api_task: inputs/* RW + delete · outputs/* read + delete</text>
+<text x="1280" y="815" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">rtx4070ti-worker: inputs/* get · outputs/* put only</text>
+<text x="1280" y="834" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">bridge: SSM core + one scoped ssm:GetParameter</text>
+<text x="1280" y="868" font-size="13.5" font-weight="700" fill="#0F766E" text-anchor="start">Workstation hygiene</text>
+<text x="1280" y="887" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">Credentials only in chmod 600, git-ignored files:</text>
+<text x="1280" y="906" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">config.toml · worker/.env · worker/.env.aws</text>
+<text x="1280" y="925" font-size="12.5" font-weight="400" fill="#374151" text-anchor="start">Never passed via --token or docker run -e</text>
+<rect x="1260" y="975" width="500" height="70" rx="8" fill="#fff" stroke="#CBD2DB" stroke-width="1.2"/>
+<text x="1276" y="997" font-size="13" font-weight="700" fill="#1E3A5F" text-anchor="start">Legend</text>
+<path d="M1276,1014 L1306,1014" fill="none" stroke="#1E3A5F" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#env)"/>
+<text x="1316" y="1018" font-size="12" font-weight="400" fill="#374151" text-anchor="start">HTTPS / API</text>
+<path d="M1396,1014 L1426,1014" fill="none" stroke="#C0392B" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#erd)"/>
+<text x="1436" y="1018" font-size="12" font-weight="400" fill="#374151" text-anchor="start">Redis (TLS)</text>
+<path d="M1516,1014 L1546,1014" fill="none" stroke="#2E7D32" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#egr)"/>
+<text x="1556" y="1018" font-size="12" font-weight="400" fill="#374151" text-anchor="start">S3 storage</text>
+<path d="M1276,1032 L1306,1032" fill="none" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#etl)"/>
+<text x="1316" y="1036" font-size="12" font-weight="400" fill="#374151" text-anchor="start">Tailscale tunnel</text>
+<path d="M1426,1032 L1456,1032" fill="none" stroke="#B7791F" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="5 3" marker-end="url(#eam)"/>
+<text x="1466" y="1036" font-size="12" font-weight="400" fill="#374151" text-anchor="start">Optional</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpkMGUyZTdiNy05ZWQ2LTRkNzctYWE3ZS00N2QwZDJhMjY4OWYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaM88arWo2bwhT+zMLtjb8g4AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpmNTQxNmUwZi0xYjQwLTRjZWItYmY4NC03ZDY1NjdiNjUwNGFscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoNBcT65aTLRd6Fc4rzTrfdwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggW6UazqMoxNdBK5ikMBe7C2ZSltILd3RshiA5yN5BH5qkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaMCC2GN3kCK5a7+iYJV3soYAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIMwnXjy1hbrrukKUAhuw8qwy/ECknkvggd17tI7XjiKFZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GWV6Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmQwZTJlN2I3LTllZDYtNGQ3Ny1hYTdlLTQ3ZDBkMmEyNjg5Zi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjY0ZDFmYzY5LWI0MzYtNGEyMS1iMTBjLWRjNmVkZTJjZDQxYXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBbpRrOoyjE10ErmKQwF7sLZlKW0gt3dGyGIDnI3kEfmqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggC1PEJ/vjPpkzlLzn9wYBenvFR41C2p2HkUSUbRALVsSiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgghDM3zp3OcSl8p4NX9/J/zZcsjwuSdoSnUZr62vxjxud0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJz0iJuAjkDzRHqmWimYInVMwq/YVmQkULdojQFQnzGiF2uItrcizwJHFzrTSaY7Bb67p02rV5SirnE8zAMzAw0=</c2pa:manifest></metadata></svg>

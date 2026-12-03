@@ -21,11 +21,7 @@ Runs identically on **Homelab Kubernetes + NAS NFS**, **AWS (ECS + ElastiCache +
 
 ## Architecture
 
-### Homelab (Kubernetes + NAS NFS + GPU PC)
-![gpuq Homelab Architecture](assets/gpuq_architecture.svg)
-
-### Cloud / Hybrid (AWS ECS + ElastiCache + S3)
-![gpuq AWS Cloud Architecture](assets/gpuq_aws_architecture.svg)
+![GPUQ – Hybrid Cloud Architecture](assets/gpuq_hybrid_architecture.svg)
 
 ---
 
