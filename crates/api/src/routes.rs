@@ -558,10 +558,7 @@ pub async fn upload(
         None => id.to_string(),
     };
     let key = format!("inputs/{file_name}");
-    let written = s
-        .storage
-        .put_stream(&key, body, s.cfg.max_upload_bytes)
-        .await?;
+    let written = s.storage.put_stream(&key, body, s.cfg.max_upload_bytes).await?;
 
     tracing::info!(input_key = %key, bytes = written, "upload stored");
     Ok((

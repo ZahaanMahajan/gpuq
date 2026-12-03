@@ -19,9 +19,9 @@ variable "instance_profile_name" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for the ElastiCache private bridge."
+  description = "EC2 instance type for the ElastiCache private bridge (t3.micro is universally Free-Tier eligible; t4g.micro/t4g.nano also work)."
   type        = string
-  default     = "t4g.nano"
+  default     = "t3.micro"
 }
 
 variable "bridge_mode" {

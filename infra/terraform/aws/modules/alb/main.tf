@@ -12,8 +12,8 @@ resource "aws_acm_certificate" "this" {
   lifecycle {
     create_before_destroy = true
     precondition {
-      condition     = var.domain_name != ""
-      error_message = "domain_name must be set when existing_acm_certificate_arn is empty."
+      condition     = var.domain_name != "" && !endswith(lower(var.domain_name), ".example.com")
+      error_message = "Set domain_name in terraform.tfvars to a real domain you control (not *.example.com)."
     }
   }
 

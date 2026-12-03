@@ -1,8 +1,11 @@
-data "aws_ssm_parameter" "al2023_arm64" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
-}
-
 locals {
+  is_arm64 = can(regex("^(t4g|c6g|c7g|c8g|m6g|m7g|r6g|r7g|a1)\\.", var.instance_type))
+  ami_param_name = (
+    local.is_arm64
+    ? "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
+    : "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+  )
+
   tailscale_user_data = <<-EOT
     #!/bin/bash
     set -euo pipefail
@@ -16,8 +19,12 @@ locals {
   EOT
 }
 
+data "aws_ssm_parameter" "al2023" {
+  name = local.ami_param_name
+}
+
 resource "aws_instance" "bridge" {
-  ami                         = data.aws_ssm_parameter.al2023_arm64.value
+  ami                         = data.aws_ssm_parameter.al2023.value
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
   vpc_security_group_ids      = [var.security_group_id]

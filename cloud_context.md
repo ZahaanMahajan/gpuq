@@ -20,7 +20,7 @@ TUI (gpuq, workstation) ──HTTPS (ACM TLS)──► ALB ──► ECS Fargate
   - `STORAGE_URL=file:///data` (or unset) → keeps homelab NFS/local disk compatibility with zero breaking changes.
   - `STORAGE_URL=s3://<bucket>` → uses Amazon S3 in AWS (or MinIO / S3-compatible stores when `AWS_ENDPOINT_URL` is set).
   - Handler isolation: `worker/src/gpuq_worker/handlers/*.py` continue writing to `ctx.output_dir` locally; only `worker/src/gpuq_worker/storage.py` + `main.py` stage S3 inputs/outputs in `/tmp/gpuq-<job_id>/` and clean up after each job.
-- **Terraform S3 Remote State:** Managed via a one-time `bootstrap/` stack creating an encrypted, versioned, public-blocked S3 state bucket, consumed by `environments/{dev,prod}/backend.tf` with native S3 state locking (`use_lockfile = true`, Terraform `>= 1.10`).
+- **Terraform S3 Remote State:** Managed via a one-time `bootstrap/` stack creating an encrypted, versioned, public-blocked S3 state bucket, consumed by `environments/{dev,prod}/backend.tf` with native S3 state locking (`use_lockfile = true`, Terraform `>= 1.16`, `hashicorp/aws ~> 6.0`, `hashicorp/random ~> 3.9`).
 - **Modular Terraform Structure:** `infra/terraform/aws/{bootstrap,modules,environments}` separating reusable modules (`networking`, `storage`, `ecr`, `redis`, `secrets`, `iam`, `alb`, `ecs_api`, `worker_bridge`, optional `ecs_worker`) from environment compositions (`dev`, `prod`).
 - **ACM TLS & ALB:** Public HTTPS endpoint uses AWS Certificate Manager (`DNS` validation via Route53 or exported CNAMEs for external DNS), TLS 1.3 security policy on port `443`, HTTP `80 -> 443` redirect, `/readyz` health check, and `idle_timeout = 300` for SSE `/v1/jobs/{id}/events` and large uploads.
 - **Least-Privilege IAM Boundaries:**
@@ -63,7 +63,7 @@ TUI (gpuq, workstation) ──HTTPS (ACM TLS)──► ALB ──► ECS Fargate
   - `worker/.venv/bin/ruff check worker && worker/.venv/bin/pytest worker -q`: All lint checks passed; 17 passed (including 5 new storage tests in `worker/tests/test_storage.py`).
 - **Phases C2–C4 (AWS Terraform):**
   - `terraform fmt -check -recursive infra/terraform/aws`: passed.
-  - `terraform init -backend=false && terraform validate` across `bootstrap/`, `environments/dev`, and `environments/prod` (covering all 10 modules): `Success! The configuration is valid.`
+  - `terraform init -backend=false && terraform validate` across `bootstrap/`, `environments/dev`, and `environments/prod` against `hashicorp/aws v6.74.0` (`~> 6.0`) and `hashicorp/random v3.9.1` (`~> 3.9`): `Success! The configuration is valid.` with zero deprecation warnings.
 
 ## 5. Operator Inputs for Phase C5 Deployment (`terraform.tfvars`)
 

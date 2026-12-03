@@ -3,7 +3,7 @@
 Modular Terraform stack for hosting `gpuq-api` (ECS Fargate), ElastiCache Redis (TLS), S3 object storage, ACM HTTPS ALB, and a private bridge (`worker_bridge`) so your workstation **RTX 4070 Ti** Docker worker can process jobs securely without inbound home ports.
 
 ## Prerequisites
-- Terraform `>= 1.10` (native S3 state locking via `use_lockfile = true`)
+- Terraform `>= 1.16` (native S3 state locking via `use_lockfile = true`; `hashicorp/aws ~> 6.0`, `hashicorp/random ~> 3.9`)
 - AWS CLI configured with permissions to deploy the stack
 - Docker (to build and push `crates/api/Dockerfile` to ECR)
 - For `bridge_mode = "ssm"`: AWS Session Manager Plugin installed on the workstation
@@ -31,17 +31,20 @@ terraform apply -target=module.ecr
 ```bash
 API_REPO="$(terraform output -raw ecr_api_repository_url)"
 aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin "${API_REPO%%/*}"
-# Run from repo root:
-docker build -f ../../../../crates/api/Dockerfile -t "${API_REPO}:v1" ../../../../
-docker push "${API_REPO}:v1"
+# Run from repo root (`--provenance=false` avoids extra untagged attestation manifests):
+docker buildx build --platform linux/amd64 --provenance=false -f ../../../../crates/api/Dockerfile -t "${API_REPO}:v1" --push ../../../../
 ```
 
 ### 4. Apply Full Stack & Validate ACM Domain
-```bash
-terraform apply
-```
-- If `route53_zone_id` is set, ACM DNS validation and the ALB alias record are created automatically.
-- If using external DNS (e.g. Cloudflare), check `terraform output acm_validation_options` and `alb_dns_name`, create the CNAME records, and let validation complete.
+- Replace `domain_name` in `terraform.tfvars` with a real domain you own (not `*.example.com`).
+- If `route53_zone_id` is set, run `terraform apply` directly — ACM DNS validation and the ALB alias record are created automatically.
+- If using external DNS (e.g. Cloudflare), request the certificate first so you can add the validation CNAME before `terraform apply` waits:
+  ```bash
+  terraform apply -target='module.alb.aws_acm_certificate.this[0]'
+  terraform output acm_validation_options   # add this CNAME (DNS-only) in Cloudflare/registrar
+  terraform apply                           # creates ALB, ECS API, ElastiCache, bridge, etc.
+  ```
+  Then point your domain's CNAME/A record at `terraform output -raw alb_dns_name`.
 
 ### 5. Connect Local RTX 4070 Ti Worker & TUI
 1. Create a scoped access key for the least-privilege worker IAM user (allows only `GetObject` on `inputs/*` and `PutObject` on `outputs/*`):

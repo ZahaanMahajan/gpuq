@@ -62,8 +62,14 @@ variable "bridge_mode" {
   default     = "ssm"
 }
 
+variable "bridge_instance_type" {
+  description = "EC2 instance type for the private ElastiCache bridge (t3.micro is Free-Tier eligible; t4g.micro/t4g.nano also supported)."
+  type        = string
+  default     = "t3.micro"
+}
+
 variable "enable_worker_bridge" {
-  description = "Provision t4g.nano bridge so local RTX 4070 Ti can reach private ElastiCache."
+  description = "Provision private bridge instance so local RTX 4070 Ti can reach private ElastiCache."
   type        = bool
   default     = true
 }

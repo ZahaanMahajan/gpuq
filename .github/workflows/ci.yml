@@ -1,5 +1,17 @@
 name: ci
-on: [push, pull_request]
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -7,22 +19,76 @@ jobs:
       redis:
         image: redis:7.4-alpine
         ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
     env:
       TEST_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-        with: { components: "rustfmt, clippy" }
+        with:
+          components: "rustfmt, clippy"
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+
   worker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -e 'worker[dev]'
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "worker/pyproject.toml"
+      - run: pip install -e './worker[dev]'
       - run: ruff check worker
       - run: pytest worker -q
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive infra/terraform/aws
+      - name: Validate bootstrap
+        run: |
+          terraform -chdir=infra/terraform/aws/bootstrap init -backend=false
+          terraform -chdir=infra/terraform/aws/bootstrap validate
+      - name: Validate dev environment
+        run: |
+          terraform -chdir=infra/terraform/aws/environments/dev init -backend=false
+          terraform -chdir=infra/terraform/aws/environments/dev validate
+      - name: Validate prod environment
+        run: |
+          terraform -chdir=infra/terraform/aws/environments/prod init -backend=false
+          terraform -chdir=infra/terraform/aws/environments/prod validate
+
+  scripts-and-manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check shell scripts
+        run: bash -n scripts/*.sh
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Validate Kubernetes YAML and Grafana JSON
+        run: |
+          pip install -q pyyaml
+          python3 - <<'PY'
+          import glob, json, yaml
+          for path in sorted(glob.glob("deploy/k8s/**/*.yaml", recursive=True) + ["worker/docker-compose.yml"]):
+              with open(path) as f:
+                  list(yaml.safe_load_all(f))
+          with open("deploy/grafana/gpuq-dashboard.json") as f:
+              json.load(f)
+          print("All YAML and JSON manifests valid.")
+          PY

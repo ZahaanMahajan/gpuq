@@ -134,7 +134,7 @@ infra/terraform/aws/
 ```
 
 ### Remote State Design (`bootstrap/` + `environments/*/backend.tf`)
-- **Terraform Version:** `>= 1.10` (supports native S3 state locking with `use_lockfile = true`, removing the need for a DynamoDB lock table; AWS provider `~> 5.0`).
+- **Terraform Version:** `>= 1.16` (supports native S3 state locking with `use_lockfile = true`, removing the need for a DynamoDB lock table; AWS provider `~> 6.0`, Random provider `~> 3.9`).
 - **Bootstrap Bucket (`bootstrap/`):**
   - Bucket versioning enabled (recover previous state versions).
   - Default encryption (`SSE-S3` / `AES256` or KMS).

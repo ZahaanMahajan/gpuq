@@ -116,7 +116,7 @@ module "worker_bridge" {
   subnet_id                    = module.networking.private_subnet_ids[0]
   security_group_id            = module.networking.bridge_sg_id
   instance_profile_name        = module.iam.bridge_instance_profile_name
-  instance_type                = "t4g.nano"
+  instance_type                = var.bridge_instance_type
   bridge_mode                  = var.bridge_mode
   vpc_cidr                     = module.networking.vpc_cidr
   tailscale_auth_key_ssm_param = var.tailscale_auth_key_ssm_param

@@ -63,10 +63,7 @@ impl Storage {
                         builder = builder.with_allow_http(true);
                     }
                 }
-                if std::env::var("S3_ALLOW_HTTP")
-                    .ok()
-                    .is_some_and(|v| is_truthy(&v))
-                {
+                if std::env::var("S3_ALLOW_HTTP").ok().is_some_and(|v| is_truthy(&v)) {
                     builder = builder.with_allow_http(true);
                 }
 
@@ -146,23 +143,23 @@ impl Storage {
                 if let Some(w) = writer.take() {
                     let _ = w.abort().await;
                 }
-                return Err(ApiError::PayloadTooLarge(format!(
-                    "upload exceeds {max_bytes} bytes"
-                )));
+                let msg = format!("upload exceeds {max_bytes} bytes");
+                return Err(ApiError::PayloadTooLarge(msg));
             }
-            if writer.is_none() {
-                let upload = self.store.put_multipart(&path).await.map_err(storage_err)?;
-                writer = Some(WriteMultipart::new(upload));
-            }
-            if let Some(ref mut w) = writer {
-                if let Err(e) = w.wait_for_capacity(4).await {
-                    if let Some(w) = writer.take() {
-                        let _ = w.abort().await;
-                    }
-                    return Err(storage_err(e));
+            let w = match writer.as_mut() {
+                Some(w) => w,
+                None => {
+                    let upload = self.store.put_multipart(&path).await.map_err(storage_err)?;
+                    writer.insert(WriteMultipart::new(upload))
                 }
-                w.put(chunk);
+            };
+            if let Err(e) = w.wait_for_capacity(4).await {
+                if let Some(w) = writer.take() {
+                    let _ = w.abort().await;
+                }
+                return Err(storage_err(e));
             }
+            w.put(chunk);
         }
 
         let Some(w) = writer else {
@@ -191,10 +188,7 @@ impl Storage {
             other => storage_err(other),
         })?;
         let len = res.meta.size as u64;
-        let stream = res
-            .into_stream()
-            .map(|res| res.map_err(std::io::Error::other))
-            .boxed();
+        let stream = res.into_stream().map(|res| res.map_err(std::io::Error::other)).boxed();
         Ok((len, stream))
     }
 
@@ -209,26 +203,16 @@ impl Storage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::http::StatusCode;
 
     #[tokio::test]
     async fn in_memory_storage_roundtrip_and_limits() {
         let store = Storage::in_memory();
 
-        let err = store
-            .put_stream("inputs/empty.wav", Body::empty(), 1024)
-            .await
-            .unwrap_err();
+        let err = store.put_stream("inputs/empty.wav", Body::empty(), 1024).await.unwrap_err();
         assert!(matches!(err, ApiError::BadRequest(_)));
 
-        let err = store
-            .put_stream(
-                "inputs/too-big.wav",
-                Body::from(vec![b'a'; 17]),
-                16,
-            )
-            .await
-            .unwrap_err();
+        let big = Body::from(vec![b'a'; 17]);
+        let err = store.put_stream("inputs/too-big.wav", big, 16).await.unwrap_err();
         assert!(matches!(err, ApiError::PayloadTooLarge(_)));
         assert!(!store.exists("inputs/too-big.wav").await.unwrap());
 
@@ -252,7 +236,6 @@ mod tests {
 
         let missing = store.get_stream("inputs/ok.wav").await;
         assert!(matches!(missing, Err(ApiError::NotFound)));
-        let _ = StatusCode::OK;
     }
 
     #[test]
@@ -268,9 +251,7 @@ mod tests {
         assert_eq!(mem.backend_name(), "memory");
         assert!(mem.local_dir().is_none());
 
-        let err = Storage::from_config(Some("ftp://example.com/bucket"), &dir)
-            .err()
-            .unwrap();
+        let err = Storage::from_config(Some("ftp://example.com/bucket"), &dir).err().unwrap();
         assert!(err.contains("unsupported STORAGE_URL scheme"));
 
         let _ = std::fs::remove_dir_all(&dir);
