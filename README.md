@@ -6,6 +6,14 @@ Runs identically on **Homelab Kubernetes + NAS NFS**, **AWS (ECS + ElastiCache +
 
 ---
 
+## Terminal UI
+
+![gpuq Terminal UI](assets/gpuq-tui.png)
+
+4-screen Rust TUI (`Queue`, `Submit`, `Result`, `System`) with live SSE progress, inline image previews, WAV audio playback, and 7 switchable color themes (`T` / `Ctrl+T`).
+
+---
+
 ## Modular Components
 
 | Part | Stack | Role | Portable Config |
