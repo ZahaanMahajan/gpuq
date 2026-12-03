@@ -5,5 +5,8 @@ domain_name = "api.gpuq.example.com"
 route53_zone_id = ""
 
 allowed_ingress_cidrs = ["0.0.0.0/0"]
-api_image_tag         = "v1"
-bridge_mode           = "ssm"
+api_image_tag = "v1"
+# Private bridge mode: "ssm" (manual/service port-forward) or "tailscale" (subnet router)
+bridge_mode = "ssm"
+# Required when bridge_mode = "tailscale" (create first with `aws ssm put-parameter --type SecureString ...`)
+# tailscale_auth_key_ssm_param = "/gpuq/prod/tailscale-auth-key"

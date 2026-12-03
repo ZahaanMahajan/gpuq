@@ -41,3 +41,13 @@ output "local_worker_iam_user_name" {
 output "ssm_port_forward_command" {
   value = var.enable_worker_bridge ? module.worker_bridge[0].ssm_port_forward_command : null
 }
+
+output "tailscale_bridge" {
+  description = "Tailscale subnet router and Split DNS settings when bridge_mode = 'tailscale'."
+  value = var.enable_worker_bridge && var.bridge_mode == "tailscale" ? {
+    hostname         = module.worker_bridge[0].tailscale_bridge_hostname
+    advertised_route = module.worker_bridge[0].tailscale_advertised_route
+    vpc_dns_server   = module.worker_bridge[0].vpc_dns_server
+    split_dns_domain = "cache.amazonaws.com"
+  } : null
+}

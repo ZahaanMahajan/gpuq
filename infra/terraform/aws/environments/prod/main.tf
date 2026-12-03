@@ -69,6 +69,8 @@ module "iam" {
   create_local_worker_iam_user   = true
   create_local_worker_access_key = var.create_local_worker_access_key
   enable_aws_gpu_worker          = var.enable_aws_gpu_worker
+  bridge_mode                    = var.bridge_mode
+  tailscale_auth_key_ssm_param   = var.tailscale_auth_key_ssm_param
 }
 
 module "alb" {

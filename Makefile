@@ -3,21 +3,29 @@
 -include local.mk          # your personal settings (git-ignored); copy local.mk.example
 
 IMAGE_REPO ?= ghcr.io/CHANGE_ME/gpuq-api
+AWS_ENV ?= dev
 # Every deploy gets a unique tag, so Kubernetes always rolls out the new build (no stale :latest).
 TAG := $(shell date +%Y%m%d-%H%M%S)-$(shell git rev-parse --short HEAD 2>/dev/null || echo nogit)
 IMAGE := $(IMAGE_REPO):$(TAG)
 
-.PHONY: help doctor login test test-worker lint worker-up worker-down worker-logs api-deploy api-logs \
+.PHONY: help doctor login login-aws install-tui test test-worker lint worker-up worker-down worker-logs \
+	aws-worker-setup aws-worker-up aws-worker-down aws-worker-logs api-deploy api-logs \
 	redis-apply storage-apply traefik-apply monitoring-apply dlq rotate clean-results tui
 
 help: ## Show this list
-	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
 doctor: ## Check every link of the chain and say what to fix
 	./scripts/doctor.sh
 
-login: ## Save the API address and token to ~/.config/gpuq/config
+login: ## Save homelab API address and token to ~/.config/gpuq/config.toml
 	./scripts/gpuq-login.sh
+
+login-aws: ## Save AWS API address and token to ~/.config/gpuq/config.toml
+	./scripts/gpuq-login.sh --aws $(AWS_ENV)
+
+install-tui: ## Install the `gpuq` TUI binary into ~/.cargo/bin
+	cargo install --path crates/tui --locked
 
 tui: ## Launch the Rust terminal UI
 	cargo run -p gpuq-tui
@@ -44,7 +52,19 @@ worker-down: ## Stop the GPU worker
 	cd worker && docker compose down
 
 worker-logs: ## Follow the worker's log
-	cd worker && docker compose logs -f --tail 50 worker
+	cd worker && docker compose logs -f worker
+
+aws-worker-setup: ## Generate chmod 600 worker/.env.aws from AWS Terraform & Secrets Manager
+	./scripts/aws-worker-setup.sh $(AWS_ENV)
+
+aws-worker-up: ## (Re)build and start the GPU worker against AWS (Tailscale + S3)
+	cd worker && docker compose -f docker-compose.aws.yml up -d --build --force-recreate
+
+aws-worker-down: ## Stop the AWS-connected GPU worker
+	cd worker && docker compose -f docker-compose.aws.yml down
+
+aws-worker-logs: ## Follow the AWS-connected worker's log
+	cd worker && docker compose -f docker-compose.aws.yml logs -f --tail 50 worker
 
 api-deploy: ## Build, push and roll out the API (needs IMAGE_REPO in local.mk)
 	@test "$(IMAGE_REPO)" != "ghcr.io/CHANGE_ME/gpuq-api" || { echo "set IMAGE_REPO in local.mk (see local.mk.example)"; exit 1; }

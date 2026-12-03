@@ -8,6 +8,8 @@ __pycache__/
 
 # SECRETS: never commit these
 .env
+.env.*
+!.env.example
 deploy/k8s/**/secret.yaml
 local.mk
 

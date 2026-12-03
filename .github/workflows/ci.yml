@@ -85,7 +85,7 @@ jobs:
           pip install -q pyyaml
           python3 - <<'PY'
           import glob, json, yaml
-          for path in sorted(glob.glob("deploy/k8s/**/*.yaml", recursive=True) + ["worker/docker-compose.yml"]):
+          for path in sorted(glob.glob("deploy/k8s/**/*.yaml", recursive=True) + ["worker/docker-compose.yml", "worker/docker-compose.aws.yml"]):
               with open(path) as f:
                   list(yaml.safe_load_all(f))
           with open("deploy/grafana/gpuq-dashboard.json") as f:

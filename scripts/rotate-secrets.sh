@@ -25,5 +25,7 @@ kubectl -n gpuq rollout restart deployment/gpuq-api
 kubectl -n gpuq rollout status deployment/gpuq-api --timeout=180s
 
 (cd worker && docker compose up -d --force-recreate)
-./scripts/gpuq-login.sh "$(grep -oP '^GPUQ_API=\K.*' "${GPUQ_CONFIG:-$HOME/.config/gpuq/config}" 2>/dev/null || echo http://localhost:8080)"
+source "$(dirname "$0")/lib.sh"
+gpuq_load_config
+./scripts/gpuq-login.sh "${GPUQ_API:-http://localhost:8080}"
 echo "Done. Old secrets no longer work. The new ones are in the files above, never printed."

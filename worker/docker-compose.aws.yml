@@ -1,0 +1,30 @@
+# Standalone Docker Compose configuration for connecting the local GPU worker to AWS
+# (ElastiCache via Tailscale + S3 object storage). Shares the `hf-cache` volume with
+# docker-compose.yml under the same Compose project (`worker`) and omits local NAS /data.
+#
+# Usage:
+#   ./scripts/aws-worker-setup.sh dev
+#   docker compose -f worker/docker-compose.aws.yml up -d --build --force-recreate
+
+name: worker
+
+services:
+  worker:
+    build: .
+    restart: unless-stopped
+    # Share host systemd-resolved (127.0.0.53) so Tailscale Split DNS resolves *.cache.amazonaws.com
+    # while S3 and Hugging Face continue resolving directly over normal host DNS.
+    network_mode: host
+    env_file: ${GPUQ_AWS_ENV_FILE:-.env.aws}
+    volumes:
+      - hf-cache:/models          # share downloaded Hugging Face weights across homelab/AWS modes
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  hf-cache:

@@ -3,8 +3,10 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 locals {
-  api_log_stream_arn    = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:${var.api_log_group_name}:*"
-  worker_log_stream_arn = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:${var.worker_log_group_name}:*"
+  api_log_stream_arn         = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:${var.api_log_group_name}:*"
+  worker_log_stream_arn      = "arn:aws:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:${var.worker_log_group_name}:*"
+  tailscale_param_trimmed    = trimspace(var.tailscale_auth_key_ssm_param)
+  bridge_tailscale_param_arn = local.tailscale_param_trimmed != "" ? "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(local.tailscale_param_trimmed, "/")}" : ""
 }
 
 data "aws_iam_policy_document" "ecs_tasks_assume" {
@@ -185,7 +187,7 @@ resource "aws_iam_access_key" "local_worker" {
   user = aws_iam_user.local_worker[0].name
 }
 
-# --- 4. Private Bridge Instance Profile (SSM only, zero S3/Secrets permissions) ---
+# --- 4. Private Bridge Instance Profile (SSM + optional scoped Tailscale SSM param) ---
 
 resource "aws_iam_role" "bridge" {
   name               = "${var.name_prefix}-bridge-role"
@@ -195,6 +197,25 @@ resource "aws_iam_role" "bridge" {
 resource "aws_iam_role_policy_attachment" "bridge_ssm" {
   role       = aws_iam_role.bridge.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+data "aws_iam_policy_document" "bridge_tailscale_ssm" {
+  count = var.bridge_mode == "tailscale" && local.bridge_tailscale_param_arn != "" ? 1 : 0
+
+  statement {
+    sid       = "ReadTailscaleAuthKeyParam"
+    effect    = "Allow"
+    actions   = ["ssm:GetParameter"]
+    resources = [local.bridge_tailscale_param_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "bridge_tailscale_ssm" {
+  count = var.bridge_mode == "tailscale" && local.bridge_tailscale_param_arn != "" ? 1 : 0
+
+  name   = "${var.name_prefix}-bridge-tailscale-ssm"
+  role   = aws_iam_role.bridge.id
+  policy = data.aws_iam_policy_document.bridge_tailscale_ssm[0].json
 }
 
 resource "aws_iam_instance_profile" "bridge" {

@@ -217,6 +217,30 @@ resource "aws_vpc_security_group_egress_rule" "bridge_wireguard" {
   ip_protocol       = "udp"
 }
 
+resource "aws_vpc_security_group_egress_rule" "bridge_stun" {
+  security_group_id = aws_security_group.bridge.id
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 3478
+  to_port           = 3478
+  ip_protocol       = "udp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "bridge_dns_udp" {
+  security_group_id = aws_security_group.bridge.id
+  cidr_ipv4         = "${cidrhost(var.vpc_cidr, 2)}/32"
+  from_port         = 53
+  to_port           = 53
+  ip_protocol       = "udp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "bridge_dns_tcp" {
+  security_group_id = aws_security_group.bridge.id
+  cidr_ipv4         = "${cidrhost(var.vpc_cidr, 2)}/32"
+  from_port         = 53
+  to_port           = 53
+  ip_protocol       = "tcp"
+}
+
 resource "aws_security_group" "ecs_worker" {
   count = var.enable_ecs_worker ? 1 : 0
 

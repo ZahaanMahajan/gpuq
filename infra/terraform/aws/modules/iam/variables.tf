@@ -55,3 +55,20 @@ variable "enable_aws_gpu_worker" {
   type        = bool
   default     = false
 }
+
+variable "bridge_mode" {
+  description = "Private bridge mode ('ssm' or 'tailscale')."
+  type        = string
+  default     = "ssm"
+
+  validation {
+    condition     = contains(["ssm", "tailscale"], var.bridge_mode)
+    error_message = "bridge_mode must be 'ssm' or 'tailscale'."
+  }
+}
+
+variable "tailscale_auth_key_ssm_param" {
+  description = "SSM Parameter Store name storing Tailscale auth key (used only when bridge_mode = 'tailscale')."
+  type        = string
+  default     = ""
+}
