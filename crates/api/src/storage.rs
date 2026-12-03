@@ -63,7 +63,10 @@ impl Storage {
                         builder = builder.with_allow_http(true);
                     }
                 }
-                if std::env::var("S3_ALLOW_HTTP").ok().is_some_and(|v| is_truthy(&v)) {
+                if std::env::var("S3_ALLOW_HTTP")
+                    .ok()
+                    .is_some_and(|v| is_truthy(&v))
+                {
                     builder = builder.with_allow_http(true);
                 }
 
@@ -188,7 +191,10 @@ impl Storage {
             other => storage_err(other),
         })?;
         let len = res.meta.size as u64;
-        let stream = res.into_stream().map(|res| res.map_err(std::io::Error::other)).boxed();
+        let stream = res
+            .into_stream()
+            .map(|res| res.map_err(std::io::Error::other))
+            .boxed();
         Ok((len, stream))
     }
 
@@ -208,11 +214,17 @@ mod tests {
     async fn in_memory_storage_roundtrip_and_limits() {
         let store = Storage::in_memory();
 
-        let err = store.put_stream("inputs/empty.wav", Body::empty(), 1024).await.unwrap_err();
+        let err = store
+            .put_stream("inputs/empty.wav", Body::empty(), 1024)
+            .await
+            .unwrap_err();
         assert!(matches!(err, ApiError::BadRequest(_)));
 
         let big = Body::from(vec![b'a'; 17]);
-        let err = store.put_stream("inputs/too-big.wav", big, 16).await.unwrap_err();
+        let err = store
+            .put_stream("inputs/too-big.wav", big, 16)
+            .await
+            .unwrap_err();
         assert!(matches!(err, ApiError::PayloadTooLarge(_)));
         assert!(!store.exists("inputs/too-big.wav").await.unwrap());
 
@@ -251,7 +263,9 @@ mod tests {
         assert_eq!(mem.backend_name(), "memory");
         assert!(mem.local_dir().is_none());
 
-        let err = Storage::from_config(Some("ftp://example.com/bucket"), &dir).err().unwrap();
+        let err = Storage::from_config(Some("ftp://example.com/bucket"), &dir)
+            .err()
+            .unwrap();
         assert!(err.contains("unsupported STORAGE_URL scheme"));
 
         let _ = std::fs::remove_dir_all(&dir);

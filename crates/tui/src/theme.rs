@@ -87,7 +87,7 @@ impl ThemePreset {
                 text: Color::Rgb(0xcd, 0xd6, 0xf4),
                 subtext: Color::Rgb(0xa6, 0xad, 0xc8),
                 muted: Color::Rgb(0x6c, 0x70, 0x86),
-                accent: Color::Rgb(0xcb, 0xa6, 0xf7),     // mauve
+                accent: Color::Rgb(0xcb, 0xa6, 0xf7), // mauve
                 accent_alt: Color::Rgb(0x89, 0xb4, 0xfa), // blue
                 sapphire: Color::Rgb(0x74, 0xc7, 0xec),
                 teal: Color::Rgb(0x94, 0xe2, 0xd5),
@@ -106,7 +106,7 @@ impl ThemePreset {
                 text: Color::Rgb(0x4c, 0x4f, 0x69),
                 subtext: Color::Rgb(0x5c, 0x5f, 0x77),
                 muted: Color::Rgb(0x7c, 0x7f, 0x93),
-                accent: Color::Rgb(0x88, 0x39, 0xef),     // mauve
+                accent: Color::Rgb(0x88, 0x39, 0xef), // mauve
                 accent_alt: Color::Rgb(0x1e, 0x66, 0xf5), // blue
                 sapphire: Color::Rgb(0x20, 0x9f, 0xb5),
                 teal: Color::Rgb(0x17, 0x92, 0x99),
@@ -265,7 +265,10 @@ mod tests {
             ThemePreset::from_name("osaka"),
             Some(ThemePreset::SolarizedOsaka)
         );
-        assert_eq!(ThemePreset::from_name("dracula"), Some(ThemePreset::Dracula));
+        assert_eq!(
+            ThemePreset::from_name("dracula"),
+            Some(ThemePreset::Dracula)
+        );
         assert_eq!(ThemePreset::from_name("nord"), Some(ThemePreset::Nord));
         assert_eq!(
             ThemePreset::from_name("gruvbox"),

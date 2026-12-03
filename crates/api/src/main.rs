@@ -15,7 +15,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cfg = Config::from_env()?;
     let bind = cfg.bind.clone();
     let state = AppState::connect(cfg).await?;
-    tracing::info!(storage = state.storage.backend_name(), "storage initialized");
+    tracing::info!(
+        storage = state.storage.backend_name(),
+        "storage initialized"
+    );
     if let Some(local_dir) = state.storage.local_dir() {
         let inputs = local_dir.join("inputs");
         tokio::spawn(async move {

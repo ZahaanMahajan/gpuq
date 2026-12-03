@@ -58,9 +58,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn shutdown_signal() {
     #[cfg(unix)]
-    if let Ok(mut sig) =
-        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-    {
+    if let Ok(mut sig) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
         sig.recv().await;
         return;
     }
@@ -147,11 +145,7 @@ async fn run(
     Ok(())
 }
 
-fn spawn_sse_watch(
-    id: uuid::Uuid,
-    client: &ApiClient,
-    tx: &mpsc::UnboundedSender<BgEvent>,
-) {
+fn spawn_sse_watch(id: uuid::Uuid, client: &ApiClient, tx: &mpsc::UnboundedSender<BgEvent>) {
     let client = client.clone();
     let tx = tx.clone();
     tokio::spawn(async move {
@@ -167,8 +161,7 @@ fn dispatch(cmd: Command, client: &ApiClient, tx: &mpsc::UnboundedSender<BgEvent
         Command::Quit => {}
         Command::RefreshAll => {
             tokio::spawn(async move {
-                let (jobs_res, workers_res) =
-                    tokio::join!(client.list_jobs(50), client.workers());
+                let (jobs_res, workers_res) = tokio::join!(client.list_jobs(50), client.workers());
                 let jobs = match jobs_res {
                     Ok(j) => Ok(j),
                     Err(e) => {

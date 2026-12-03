@@ -15,9 +15,9 @@ use ratatui_image::StatefulImage;
 
 use crate::{
     app::{
-        clamp_cursor, estimate_job_eta, format_bytes, format_duration_short,
-        format_relative_time, format_timestamp, short_id, App, ConfirmAction, InputMode,
-        InspectorTab, QueueFocus, ResultContent, StatusKind, SubmitField, Tab,
+        clamp_cursor, estimate_job_eta, format_bytes, format_duration_short, format_relative_time,
+        format_timestamp, short_id, App, ConfirmAction, InputMode, InspectorTab, QueueFocus,
+        ResultContent, StatusKind, SubmitField, Tab,
     },
     theme::{Theme, ThemePreset},
 };
@@ -160,10 +160,7 @@ fn draw_top_bar(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
                     }
                     _ => String::new(),
                 };
-                let util = first
-                    .gpu_util
-                    .map(|u| format!(" {u}%"))
-                    .unwrap_or_default();
+                let util = first.gpu_util.map(|u| format!(" {u}%")).unwrap_or_default();
                 right_spans.push(Span::styled(
                     format!(" ● {short_gpu}{vram}{util} "),
                     Style::default()
@@ -614,8 +611,7 @@ fn build_colored_json_lines(val: &serde_json::Value, t: &Theme) -> Vec<Line<'sta
                 let indent_and_key = format!("{k}\"");
                 let val_color = if rest.trim_start().starts_with('"') {
                     t.green
-                } else if rest.trim_start().starts_with('{') || rest.trim_start().starts_with('[')
-                {
+                } else if rest.trim_start().starts_with('{') || rest.trim_start().starts_with('[') {
                     t.text
                 } else {
                     t.peach
@@ -662,7 +658,10 @@ fn draw_submit(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     for field in fields {
         let is_focus = field == focused;
         let marker = if is_focus {
-            Span::styled("▌ ", Style::default().fg(t.accent).add_modifier(Modifier::BOLD))
+            Span::styled(
+                "▌ ",
+                Style::default().fg(t.accent).add_modifier(Modifier::BOLD),
+            )
         } else {
             Span::raw("  ")
         };
@@ -866,7 +865,12 @@ fn draw_submit(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     if let Some(t_area) = tips_area {
         frame.render_widget(
             Paragraph::new(model_guide_lines(app.submit.job_type, &app.submit.model, t))
-                .block(panel(" Model Guide · 12 GB VRAM ", t.surface0, t.surface1, t.sapphire))
+                .block(panel(
+                    " Model Guide · 12 GB VRAM ",
+                    t.surface0,
+                    t.surface1,
+                    t.sapphire,
+                ))
                 .wrap(Wrap { trim: true }),
             t_area,
         );
@@ -1061,9 +1065,19 @@ fn draw_result(frame: &mut Frame, app: &mut App, t: &Theme, area: Rect) {
                     .filter(|&tot| tot > 0.0)
                     .map(|tot| (elapsed_s / tot).clamp(0.0, 1.0))
                     .unwrap_or(0.0);
-                (r, lbl, if app.audio.is_paused() { t.yellow } else { t.green })
+                (
+                    r,
+                    lbl,
+                    if app.audio.is_paused() {
+                        t.yellow
+                    } else {
+                        t.green
+                    },
+                )
             } else {
-                let dur = total_s.map(format_timestamp).unwrap_or_else(|| "--:--".into());
+                let dur = total_s
+                    .map(format_timestamp)
+                    .unwrap_or_else(|| "--:--".into());
                 (
                     0.0,
                     format!("■ Stopped  00:00.0 / {dur} — press Space or p to play"),
@@ -1265,7 +1279,10 @@ fn draw_streams_card(
             let short_name = s.stream.strip_prefix("jobs:").unwrap_or(&s.stream);
             let len_color = if s.length > 0 { t.yellow } else { t.text };
             Line::from(vec![
-                Span::styled(format!(" {short_name:<11}"), Style::default().fg(t.sapphire)),
+                Span::styled(
+                    format!(" {short_name:<11}"),
+                    Style::default().fg(t.sapphire),
+                ),
                 Span::styled(" len=", Style::default().fg(t.muted)),
                 Span::styled(format!("{:<4}", s.length), Style::default().fg(len_color)),
                 Span::styled(" pending=", Style::default().fg(t.muted)),
@@ -1326,10 +1343,9 @@ fn draw_worker_gauges(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
         Some(false) => Span::styled("MISSING", Style::default().fg(t.red)),
         None => Span::styled("unknown", Style::default().fg(t.muted)),
     };
-    let hb_age = w
-        .ts
-        .map(|ts| format!("{}s ago", (Utc::now().timestamp() - ts).max(0)))
-        .unwrap_or_else(|| "-".into());
+    let hb_age =
+        w.ts.map(|ts| format!("{}s ago", (Utc::now().timestamp() - ts).max(0)))
+            .unwrap_or_else(|| "-".into());
     let types = if w.job_types.is_empty() {
         "-".into()
     } else {
@@ -1339,7 +1355,10 @@ fn draw_worker_gauges(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
     let info = Paragraph::new(vec![
         Line::from(vec![
             Span::styled(" Worker: ", Style::default().fg(t.muted)),
-            Span::styled(&w.name, Style::default().fg(t.green).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                &w.name,
+                Style::default().fg(t.green).add_modifier(Modifier::BOLD),
+            ),
             Span::styled("   Loaded: ", Style::default().fg(t.muted)),
             Span::styled(
                 w.loaded_model.as_deref().unwrap_or("none"),
@@ -1598,7 +1617,10 @@ fn draw_footer(frame: &mut Frame, app: &App, t: &Theme, area: Rect) {
                 .fg(t.accent)
                 .add_modifier(Modifier::BOLD),
         ));
-        spans.push(Span::styled(format!(" {desc}  "), Style::default().fg(t.subtext)));
+        spans.push(Span::styled(
+            format!(" {desc}  "),
+            Style::default().fg(t.subtext),
+        ));
     }
     frame.render_widget(
         Paragraph::new(Line::from(spans)).style(Style::default().bg(t.crust)),
@@ -1750,9 +1772,15 @@ fn draw_theme_picker(frame: &mut Frame, app: &App, t: &Theme) {
                     .bg(row_bg)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(format!("[{}] ", i + 1), Style::default().fg(t.muted).bg(row_bg)),
+            Span::styled(
+                format!("[{}] ", i + 1),
+                Style::default().fg(t.muted).bg(row_bg),
+            ),
             Span::styled(format!("{:<17}", preset.label()), name_style),
-            Span::styled(format!("{mode_tag} "), Style::default().fg(t.muted).bg(row_bg)),
+            Span::styled(
+                format!("{mode_tag} "),
+                Style::default().fg(t.muted).bg(row_bg),
+            ),
             Span::styled(
                 " Aa ",
                 Style::default()
@@ -1801,12 +1829,7 @@ fn draw_theme_picker(frame: &mut Frame, app: &App, t: &Theme) {
         Style::default().fg(t.subtext),
     )));
 
-    let modal = Paragraph::new(lines).block(panel(
-        " Color Theme ",
-        t.mantle,
-        t.accent,
-        t.accent,
-    ));
+    let modal = Paragraph::new(lines).block(panel(" Color Theme ", t.mantle, t.accent, t.accent));
     frame.render_widget(modal, modal_area);
 }
 
@@ -1854,7 +1877,12 @@ Result Tab:
 
     let modal = Paragraph::new(help_text)
         .style(Style::default().fg(t.text))
-        .block(panel(" Keyboard Shortcuts ", t.surface0, t.accent, t.accent))
+        .block(panel(
+            " Keyboard Shortcuts ",
+            t.surface0,
+            t.accent,
+            t.accent,
+        ))
         .wrap(Wrap { trim: false });
     frame.render_widget(modal, area);
 }

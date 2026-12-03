@@ -32,16 +32,24 @@ pub fn parse_wav_metadata(bytes: &[u8]) -> Option<WavMetadata> {
 
         if chunk_id == b"fmt " && payload_start + 16 <= bytes.len() {
             channels = Some(u16::from_le_bytes(
-                bytes[payload_start + 2..payload_start + 4].try_into().ok()?,
+                bytes[payload_start + 2..payload_start + 4]
+                    .try_into()
+                    .ok()?,
             ));
             sample_rate = Some(u32::from_le_bytes(
-                bytes[payload_start + 4..payload_start + 8].try_into().ok()?,
+                bytes[payload_start + 4..payload_start + 8]
+                    .try_into()
+                    .ok()?,
             ));
             byte_rate = Some(u32::from_le_bytes(
-                bytes[payload_start + 8..payload_start + 12].try_into().ok()?,
+                bytes[payload_start + 8..payload_start + 12]
+                    .try_into()
+                    .ok()?,
             ));
             bits_per_sample = Some(u16::from_le_bytes(
-                bytes[payload_start + 14..payload_start + 16].try_into().ok()?,
+                bytes[payload_start + 14..payload_start + 16]
+                    .try_into()
+                    .ok()?,
             ));
         } else if chunk_id == b"data" {
             data_size = Some(chunk_len as u64);

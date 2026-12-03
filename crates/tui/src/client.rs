@@ -124,8 +124,8 @@ impl ApiClient {
         let sent = Arc::new(AtomicU64::new(0));
         let stream = ReaderStream::with_capacity(file, 64 * 1024).map(move |chunk| {
             if let Ok(ref bytes) = chunk {
-                let total_sent = sent.fetch_add(bytes.len() as u64, Ordering::Relaxed)
-                    + bytes.len() as u64;
+                let total_sent =
+                    sent.fetch_add(bytes.len() as u64, Ordering::Relaxed) + bytes.len() as u64;
                 if let Some(ref tx) = progress {
                     let _ = tx.send((total_sent, total_bytes));
                 }
@@ -380,7 +380,9 @@ mod tests {
     #[test]
     fn sse_parser_handles_chunked_frames_and_keepalives() {
         let mut parser = SseParser::default();
-        assert!(parser.push_bytes(b": keep-alive\n\nevent: job\r\n").is_empty());
+        assert!(parser
+            .push_bytes(b": keep-alive\n\nevent: job\r\n")
+            .is_empty());
         assert!(parser.push_bytes(b"data: {\"a\":1}\r\n").is_empty());
         let events = parser.push_bytes(b"data: {\"b\":2}\n\n");
         assert_eq!(

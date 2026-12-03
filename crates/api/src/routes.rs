@@ -69,7 +69,9 @@ fn require_nonempty_str(
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| ApiError::BadRequest(format!("params.{field} must be a non-empty string")))?;
+        .ok_or_else(|| {
+            ApiError::BadRequest(format!("params.{field} must be a non-empty string"))
+        })?;
     if val.chars().count() > max_len {
         return Err(ApiError::BadRequest(format!(
             "params.{field} exceeds {max_len} characters"
@@ -443,10 +445,7 @@ pub async fn job_events(
     let sse = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)));
     let headers = [
         (header::CACHE_CONTROL, "no-cache, no-transform"),
-        (
-            header::HeaderName::from_static("x-accel-buffering"),
-            "no",
-        ),
+        (header::HeaderName::from_static("x-accel-buffering"), "no"),
     ];
     Ok((headers, sse))
 }
@@ -558,7 +557,10 @@ pub async fn upload(
         None => id.to_string(),
     };
     let key = format!("inputs/{file_name}");
-    let written = s.storage.put_stream(&key, body, s.cfg.max_upload_bytes).await?;
+    let written = s
+        .storage
+        .put_stream(&key, body, s.cfg.max_upload_bytes)
+        .await?;
 
     tracing::info!(input_key = %key, bytes = written, "upload stored");
     Ok((

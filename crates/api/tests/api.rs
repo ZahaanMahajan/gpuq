@@ -277,7 +277,12 @@ async fn terminate_running_and_bulk_delete_terminal_jobs() {
 
     let (st, body) = call(&app, "DELETE", "/v1/jobs?scope=cancelled", None, true).await;
     assert_eq!(st, StatusCode::OK, "{body}");
-    assert!(serde_json::from_str::<Value>(&body).unwrap()["deleted"].as_u64().unwrap() >= 1);
+    assert!(
+        serde_json::from_str::<Value>(&body).unwrap()["deleted"]
+            .as_u64()
+            .unwrap()
+            >= 1
+    );
 }
 
 #[tokio::test]

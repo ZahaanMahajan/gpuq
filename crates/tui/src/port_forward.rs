@@ -25,7 +25,10 @@ impl Drop for PortForwardGuard {
 /// If `api_url` targets `http://localhost:<port>` or `http://127.0.0.1:<port>`, returns the
 /// IPv4-normalized URL (`http://127.0.0.1:<port>`) and the port number.
 pub fn parse_local_port(api_url: &str) -> Option<(String, u16)> {
-    let rest = api_url.trim().trim_end_matches('/').strip_prefix("http://")?;
+    let rest = api_url
+        .trim()
+        .trim_end_matches('/')
+        .strip_prefix("http://")?;
     if rest.contains('/') {
         return None;
     }

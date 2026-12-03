@@ -975,10 +975,7 @@ impl App {
                     delete_files: false,
                 })
             }
-            (
-                ConfirmAction::PurgeJob { job_id, .. },
-                KeyCode::Char('f') | KeyCode::Char('F'),
-            ) => {
+            (ConfirmAction::PurgeJob { job_id, .. }, KeyCode::Char('f') | KeyCode::Char('F')) => {
                 self.mode = InputMode::Normal;
                 self.set_banner(
                     StatusKind::Info,
@@ -1556,9 +1553,10 @@ impl App {
         match key.code {
             KeyCode::Char(' ') | KeyCode::Char('p') => {
                 let audio_target = match &view.content {
-                    ResultContent::Audio { wav, .. } => {
-                        Some((view.saved_path.clone(), wav.as_ref().map(|w| w.duration_secs)))
-                    }
+                    ResultContent::Audio { wav, .. } => Some((
+                        view.saved_path.clone(),
+                        wav.as_ref().map(|w| w.duration_secs),
+                    )),
                     _ => None,
                 };
                 if let Some((saved_path, dur)) = audio_target {
@@ -1566,16 +1564,18 @@ impl App {
                         match self.audio.toggle_pause() {
                             Ok(paused) => self.set_banner(
                                 StatusKind::Info,
-                                if paused { "Playback paused" } else { "Playback resumed" },
+                                if paused {
+                                    "Playback paused"
+                                } else {
+                                    "Playback resumed"
+                                },
                             ),
                             Err(e) => self.set_banner(StatusKind::Error, e),
                         }
                     } else if let Some(path) = saved_path {
                         match self.audio.play(&path, dur) {
-                            Ok(backend) => self.set_banner(
-                                StatusKind::Success,
-                                format!("Playing via {backend}"),
-                            ),
+                            Ok(backend) => self
+                                .set_banner(StatusKind::Success, format!("Playing via {backend}")),
                             Err(e) => self.set_banner(StatusKind::Error, e),
                         }
                     } else {
@@ -1592,10 +1592,9 @@ impl App {
             KeyCode::Char('o') => {
                 if let Some(path) = view.saved_path.clone() {
                     match open_externally(&path) {
-                        Ok(()) => self.set_banner(
-                            StatusKind::Info,
-                            format!("Opened {}", path.display()),
-                        ),
+                        Ok(()) => {
+                            self.set_banner(StatusKind::Info, format!("Opened {}", path.display()))
+                        }
                         Err(e) => self.set_banner(StatusKind::Error, e),
                     }
                 }
@@ -1717,7 +1716,11 @@ impl App {
                     if self.selected_job_id == Some(del.id) {
                         self.sync_filtered_selection();
                     }
-                    if self.result_view.as_ref().is_some_and(|v| v.job.id == del.id) {
+                    if self
+                        .result_view
+                        .as_ref()
+                        .is_some_and(|v| v.job.id == del.id)
+                    {
                         self.audio.stop();
                         self.result_view = None;
                     }

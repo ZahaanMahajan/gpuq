@@ -256,7 +256,10 @@ fn elapsed_job_secs(fields: &HashMap<String, String>) -> Option<f64> {
 }
 
 fn render_redis_snapshot(snap: &RedisSnapshot, out: &mut String) {
-    let _ = writeln!(out, "# HELP gpuq_queue_depth Queued stream length per job type.");
+    let _ = writeln!(
+        out,
+        "# HELP gpuq_queue_depth Queued stream length per job type."
+    );
     let _ = writeln!(out, "# TYPE gpuq_queue_depth gauge");
     for (kind, len, _) in &snap.stream_stats {
         let _ = writeln!(out, "gpuq_queue_depth{{type=\"{}\"}} {len}", kind.as_str());
@@ -268,7 +271,11 @@ fn render_redis_snapshot(snap: &RedisSnapshot, out: &mut String) {
     );
     let _ = writeln!(out, "# TYPE gpuq_queue_pending gauge");
     for (kind, _, pending) in &snap.stream_stats {
-        let _ = writeln!(out, "gpuq_queue_pending{{type=\"{}\"}} {pending}", kind.as_str());
+        let _ = writeln!(
+            out,
+            "gpuq_queue_pending{{type=\"{}\"}} {pending}",
+            kind.as_str()
+        );
     }
 
     let _ = writeln!(out, "# HELP gpuq_dlq_depth Dead-letter stream length.");
@@ -324,7 +331,10 @@ fn render_redis_snapshot(snap: &RedisSnapshot, out: &mut String) {
     let _ = writeln!(out, "# TYPE gpuq_worker_online gauge");
     let _ = writeln!(out, "gpuq_worker_online {online}");
 
-    let _ = writeln!(out, "# HELP gpuq_workers_online_count Number of online workers.");
+    let _ = writeln!(
+        out,
+        "# HELP gpuq_workers_online_count Number of online workers."
+    );
     let _ = writeln!(out, "# TYPE gpuq_workers_online_count gauge");
     let _ = writeln!(out, "gpuq_workers_online_count {}", snap.workers.len());
 
@@ -392,7 +402,11 @@ fn render_redis_snapshot(snap: &RedisSnapshot, out: &mut String) {
     let _ = writeln!(out, "# TYPE gpuq_worker_data_mount_ok gauge");
     for w in &snap.workers {
         let name = w.get("name").and_then(Value::as_str).unwrap_or("unknown");
-        let ok = u8::from(w.get("data_mount_ok").and_then(Value::as_bool).unwrap_or(false));
+        let ok = u8::from(
+            w.get("data_mount_ok")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        );
         let _ = writeln!(
             out,
             "gpuq_worker_data_mount_ok{{worker=\"{}\"}} {ok}",
@@ -422,7 +436,10 @@ pub async fn metrics(State(state): State<AppState>) -> Result<impl IntoResponse,
     render_redis_snapshot(&snap, &mut body);
     Ok((
         StatusCode::OK,
-        [(header::CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
         body,
     ))
 }
