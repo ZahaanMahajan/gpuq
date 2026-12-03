@@ -62,8 +62,30 @@ gpuq
 
 ## Status & Docs
 
-- **Homelab:** [x] 0 Foundation · [x] 1 Worker · [x] 2 API · [x] 3 NAS Storage · [x] 4 Ops · [x] 5 TUI · [x] 6 Image/TTS/Music · [x] 7 Polish · [x] 8 Hardening
-- **Cloud / AWS:** [x] C1 Object Storage (`STORAGE_URL`) · [x] C2 TF State Bootstrap · [x] C3 TF Modules · [x] C4 TF Environments · [x] C5 Live AWS Rollout
+**Homelab:** 9/9 phases complete · **Cloud / AWS:** 5/5 phases complete
+
+<details>
+<summary>Phase details</summary>
+
+**Homelab**
+- [x] 0 Foundation
+- [x] 1 Worker
+- [x] 2 API
+- [x] 3 NAS Storage
+- [x] 4 Ops
+- [x] 5 TUI
+- [x] 6 Image / TTS / Music
+- [x] 7 Polish
+- [x] 8 Hardening
+
+**Cloud / AWS**
+- [x] C1 Object Storage (`STORAGE_URL`)
+- [x] C2 TF State Bootstrap
+- [x] C3 TF Modules
+- [x] C4 TF Environments
+- [x] C5 Live AWS Rollout
+
+</details>
 
 | Guide | Purpose |
 |---|---|
