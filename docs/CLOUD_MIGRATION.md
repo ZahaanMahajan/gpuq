@@ -110,19 +110,17 @@ Deploy `gpuq-worker` on a GPU-enabled node (e.g., AWS ECS on EC2 `g5.xlarge`/`g6
    ```bash
    curl -fsS https://api.yourdomain.com/readyz
    ```
-2. Point the TUI at the cloud endpoint in `~/.config/gpuq/config.toml` (no rebuild required):
-   ```toml
-   api_url = "https://api.yourdomain.com"
-   api_token = "<your-API_TOKEN>"
-   no_port_forward = true
-   ```
-   Or test side-by-side without changing your default config:
+2. Save credentials cleanly to `chmod 600` `~/.config/gpuq/config.toml` (no rebuild or CLI `--token` required):
    ```bash
-   gpuq --api https://api.yourdomain.com --token <your-API_TOKEN> --no-port-forward
+   # For AWS Terraform environments:
+   ./scripts/gpuq-login.sh --aws dev
+   # Or for any custom/GCP/Azure endpoint (prompts silently for bearer token):
+   ./scripts/gpuq-login.sh --api https://api.yourdomain.com --no-port-forward
    ```
+   Then launch `gpuq` (or `make install-tui && gpuq`).
 3. Run a test job (e.g., `tts` or `image` which needs no upload, then `transcribe` with an upload) and confirm live SSE progress and result download.
 
 ### Step 7: Rollback Plan
 Because the TUI, API, Redis, and Worker are decoupled:
-- **Instant rollback:** Point `api_url` in `~/.config/gpuq/config.toml` back to your homelab URL (`https://gpuq.example.com` or `http://localhost:8080`).
-- **Hybrid fallback:** While `gpuq-api` and `Redis` run in the cloud, you can start or stop `gpuq-worker` on your homelab GPU PC at any time using `worker/.env` pointing at the cloud `REDIS_URL` — Redis Streams consumer groups (`gpu-workers`) will balance jobs across any connected workers automatically.
+- **Instant rollback:** Run `make login && make worker-up` to switch `~/.config/gpuq/config.toml` and `worker` back to homelab (`worker/.env` stays untouched while AWS settings live in `worker/.env.aws`).
+- **Hybrid fallback:** While `gpuq-api` and `Redis` run in the cloud, you can start or stop `gpuq-worker` on your homelab GPU PC at any time using `make aws-worker-setup && make aws-worker-up` ([worker/docker-compose.aws.yml](../worker/docker-compose.aws.yml), over Tailscale + Split DNS) — Redis Streams consumer groups (`gpu-workers`) will balance jobs across any connected workers automatically.

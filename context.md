@@ -1,7 +1,7 @@
 # gpuq — Project Context
 
 > Working memory and handoff document for ongoing implementation of `gpuq`.
-> Updated alongside work on [docs/PLAN.md](docs/PLAN.md).
+> Updated alongside work on [docs/PLAN.md](docs/PLAN.md). See [architecture.md](architecture.md) for the full system overview and [cloud_context.md](cloud_context.md) for the AWS + hybrid cloud deployment.
 
 ## 1. Project Overview
 
@@ -26,7 +26,7 @@ TUI (Rust / ratatui) ──HTTPS/SSE──► Ingress (Traefik) ─► API (Rust
   - `?purge=true` deletes any job (including `done`/`failed`/`cancelled`) from `job:{id}` and `jobs:index`; `&files=true` also removes `inputs/` + `outputs/` files safely inside `DATA_DIR`.
   - `DELETE /v1/jobs?scope=failed|cancelled|done|terminal&files=...` bulk-clears terminal jobs.
 - **Redis LAN exposure:** `NodePort 30379` (`redis-lan` Service) with `requirepass` (MetalLB had no free IP).
-- **TUI config compatibility & local port-forward:** `gpuq-tui` reads CLI flags > `GPUQ_*` env vars > `~/.config/gpuq/config.toml` > `~/.config/gpuq/config` (`KEY=VALUE` written by `scripts/gpuq-login.sh`). For `http://localhost:<port>` / `http://127.0.0.1:<port>`, [crates/tui/src/port_forward.rs](crates/tui/src/port_forward.rs) normalizes to `127.0.0.1` and manages `kubectl -n gpuq port-forward` unless `--no-port-forward` is passed.
+- **TUI config compatibility & local port-forward:** `gpuq-tui` reads CLI flags > `GPUQ_*` env vars > `~/.config/gpuq/config.toml` > `~/.config/gpuq/config`. [scripts/gpuq-login.sh](scripts/gpuq-login.sh) writes `chmod 600` `~/.config/gpuq/config.toml` for homelab (`kubectl`), AWS (`--aws dev|prod`), or custom endpoints (`--api`), and [scripts/lib.sh](scripts/lib.sh) loads `config.toml` with fallback to `config`. For `http://localhost:<port>` / `http://127.0.0.1:<port>`, [crates/tui/src/port_forward.rs](crates/tui/src/port_forward.rs) normalizes to `127.0.0.1` and manages `kubectl -n gpuq port-forward` unless `--no-port-forward` (`no_port_forward = true`) is set.
 - **TUI media rendering (no native C deps):**
   - Images use `ratatui-image = "11"` with `default-features = false, features = ["crossterm"]` (pure Rust Kitty/Sixel/iTerm2/halfblocks — avoids `libchafa-dev` requirement).
   - Audio playback uses [crates/tui/src/audio.rs](crates/tui/src/audio.rs) (pure-Rust WAV header parsing + external player `mpv`/`ffplay`/`pw-play`/`paplay`/`aplay` — avoids `alsa-lib-devel` requirement).
@@ -54,11 +54,12 @@ TUI (Rust / ratatui) ──HTTPS/SSE──► Ingress (Traefik) ─► API (Rust
 | [crates/types/](crates/types) | Shared `v1` job schema, Redis keys, API/TUI DTOs (`gpuq-types`) |
 | [crates/api/](crates/api) | Stateless `axum` API service (validation, cancel/terminate/purge/bulk delete, SSE, stream depths) + tests |
 | [crates/tui/](crates/tui) | Rust `ratatui` TUI client (`gpuq`: `theme.rs`, `config.rs`, `client.rs` + SSE, `port_forward.rs`, `picker.rs`, `audio.rs`, `app.rs`, `ui.rs`, `main.rs`) |
-| [worker/](worker) | Python GPU worker, `ModelManager`, handlers (`whisper.py`, `image.py`, `tts.py`, `music.py`), CUDA 12.4 Dockerfile |
+| [worker/](worker) | Python GPU worker, `ModelManager`, handlers (`whisper.py`, `image.py`, `tts.py`, `music.py`), `storage.py`, Compose files (`docker-compose.yml`, `docker-compose.aws.yml`), CUDA 12.4 Dockerfile |
+| [infra/](infra) | Modular AWS Terraform infrastructure (`infra/terraform/aws/`) |
 | [deploy/](deploy) | Kubernetes manifests (`k8s/{redis,api,storage,monitoring}` + `00-namespace.yaml`) & Grafana JSON (`grafana/`) |
 | [contracts/](contracts) | Cross-language JSON fixture (`job.example.json`) |
-| [scripts/](scripts) | `doctor.sh`, `gpuq-login.sh`, `roundtrip.sh`, `dlq.sh`, `rotate-secrets.sh`, `verify-*.sh` |
-| [docs/](docs) | [PLAN.md](docs/PLAN.md), [OPERATIONS.md](docs/OPERATIONS.md), [nas-setup.md](docs/nas-setup.md), [adr/](docs/adr) |
+| [scripts/](scripts) | `aws-worker-setup.sh`, `doctor.sh`, `gpuq-login.sh`, `roundtrip.sh`, `dlq.sh`, `rotate-secrets.sh`, `verify-*.sh` |
+| [docs/](docs) | [PLAN.md](docs/PLAN.md), [CLOUD_PLAN.md](docs/CLOUD_PLAN.md), [CLOUD_MIGRATION.md](docs/CLOUD_MIGRATION.md), [OPERATIONS.md](docs/OPERATIONS.md), [nas-setup.md](docs/nas-setup.md), [adr/](docs/adr) |
 
 ## 4. Phase Progress
 

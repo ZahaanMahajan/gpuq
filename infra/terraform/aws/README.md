@@ -6,6 +6,7 @@ Modular Terraform stack for hosting `gpuq-api` (ECS Fargate), ElastiCache Redis 
 - Terraform `>= 1.16` (native S3 state locking via `use_lockfile = true`; `hashicorp/aws ~> 6.0`, `hashicorp/random ~> 3.9`)
 - AWS CLI configured with permissions to deploy the stack
 - Docker (to build and push `crates/api/Dockerfile` to ECR)
+- For `bridge_mode = "tailscale"` (recommended): Tailscale account + `tailscale` installed on the workstation (`sudo tailscale up --accept-routes`)
 - For `bridge_mode = "ssm"`: AWS Session Manager Plugin installed on the workstation
 
 ## Deploy Sequence (`dev` example)
@@ -37,6 +38,14 @@ docker buildx build --platform linux/amd64 --provenance=false -f ../../../../cra
 
 ### 4. Apply Full Stack & Validate ACM Domain
 - Replace `domain_name` in `terraform.tfvars` with a real domain you own (not `*.example.com`).
+- If using `bridge_mode = "tailscale"`, store your Tailscale auth key in SSM Parameter Store first:
+  ```bash
+  aws ssm put-parameter --region ap-south-1 \
+    --name "/gpuq/dev/tailscale-auth-key" \
+    --type SecureString \
+    --value "<TAILSCALE_AUTH_KEY>" \
+    --overwrite
+  ```
 - If `route53_zone_id` is set, run `terraform apply` directly — ACM DNS validation and the ALB alias record are created automatically.
 - If using external DNS (e.g. Cloudflare), request the certificate first so you can add the validation CNAME before `terraform apply` waits:
   ```bash
@@ -47,18 +56,20 @@ docker buildx build --platform linux/amd64 --provenance=false -f ../../../../cra
   Then point your domain's CNAME/A record at `terraform output -raw alb_dns_name`.
 
 ### 5. Connect Local RTX 4070 Ti Worker & TUI
-1. Create a scoped access key for the least-privilege worker IAM user (allows only `GetObject` on `inputs/*` and `PutObject` on `outputs/*`):
+1. **Approve Tailscale subnet route & Split DNS** (when `bridge_mode = "tailscale"`):
+   - Run `terraform output tailscale_bridge` to inspect `advertised_route` (`10.20.0.0/16`), `vpc_dns_server` (`10.20.0.2`), and `split_dns_domain` (`cache.amazonaws.com`).
+   - In the Tailscale Admin Console, approve the `10.20.0.0/16` subnet route on `gpuq-dev-bridge`, and under **DNS → Nameservers → Add custom**, add `10.20.0.2` restricted to `cache.amazonaws.com`.
+   - On the workstation, run `sudo tailscale up --accept-routes`.
+   *(If using `bridge_mode = "ssm"` instead, start the tunnel with `terraform output -raw ssm_port_forward_command`.)*
+2. **Configure & start the GPU worker cleanly** (from repo root; creates `chmod 600` `worker/.env.aws` without printing secrets and leaves homelab `worker/.env` intact):
    ```bash
-   aws iam create-access-key --user-name "$(terraform output -raw local_worker_iam_user_name)"
+   make aws-worker-setup
+   make aws-worker-up
+   make aws-worker-logs
    ```
-2. Fetch `REDIS_URL` and `API_TOKEN`:
+3. **Save TUI credentials cleanly & install `gpuq`:**
    ```bash
-   aws secretsmanager get-secret-value --secret-id "$(terraform output -raw redis_url_secret_arn)" --query SecretString --output text
-   aws secretsmanager get-secret-value --secret-id "$(terraform output -raw api_token_secret_arn)" --query SecretString --output text
-   ```
-3. Start the private ElastiCache tunnel (`ssm` mode) using `terraform output -raw ssm_port_forward_command` (or connect via Tailscale in `tailscale` mode).
-4. Put `REDIS_URL`, `STORAGE_URL=s3://<data_bucket_id>`, `AWS_REGION`, and the scoped worker IAM keys in `worker/.env` (`chmod 600`) and run `docker compose up -d worker`.
-5. Run the TUI:
-   ```bash
-   gpuq --api "$(terraform output -raw api_url)" --token "<API_TOKEN>" --no-port-forward
+   make login-aws      # writes chmod 600 ~/.config/gpuq/config.toml (no_port_forward = true)
+   make install-tui    # installs `gpuq` to ~/.cargo/bin/gpuq
+   gpuq
    ```

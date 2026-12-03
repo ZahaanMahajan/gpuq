@@ -1,7 +1,7 @@
 # gpuq Cloud Architecture & Implementation Plan (AWS + Hybrid RTX 4070 Ti)
 
-> **Status:** Code & Terraform Ready (`Phases C1–C4` implemented; `Phase C5` live AWS rollout pending)  
-> **Companion context:** [cloud_context.md](../cloud_context.md) · **Baseline homelab plan:** [PLAN.md](PLAN.md) · **General guide:** [CLOUD_MIGRATION.md](CLOUD_MIGRATION.md)  
+> **Status:** Implemented & Verified (`Phases C1–C5` complete in `dev`)  
+> **Companion context:** [cloud_context.md](../cloud_context.md) · **System architecture:** [architecture.md](../architecture.md) · **Baseline homelab plan:** [PLAN.md](PLAN.md) · **General guide:** [CLOUD_MIGRATION.md](CLOUD_MIGRATION.md)  
 > **Scope:** Cloud-agnostic Object Storage (Option B) + AWS Terraform Infrastructure (`infra/terraform/aws/`) using `modules/` and `environments/`, S3 remote state, ACM TLS, least-privilege IAM, and the local **RTX 4070 Ti** Docker worker in hybrid mode.
 
 ---
@@ -153,7 +153,7 @@ infra/terraform/aws/
 - **Security Groups (least-privilege network rules):**
   - `alb_sg`: ingress TCP `443` and `80` from `var.allowed_ingress_cidrs`; egress to `api_sg:8080`.
   - `api_sg`: ingress TCP `8080` from `alb_sg` **only**; egress TCP `6379` to `redis_sg` + HTTPS `443` (to S3 endpoint / Secrets Manager / ECR).
-  - `bridge_sg`: **zero inbound rules** (connects outbound via SSM or Tailscale); egress TCP `6379` to `redis_sg` + HTTPS `443`.
+  - `bridge_sg`: **zero inbound rules** (connects outbound via SSM or Tailscale); egress TCP `6379` to `redis_sg`, TCP/UDP `53` to VPC DNS Resolver (`cidrhost(vpc_cidr, 2)/32`), HTTPS `443`, WireGuard UDP `41641`, and STUN UDP `3478`.
   - `redis_sg`: ingress TCP `6379` from `api_sg` and `bridge_sg` (and `ecs_worker_sg` when enabled) **only**.
 
 #### 2. `modules/storage`
@@ -190,7 +190,7 @@ Every role/user is scoped to **exact resource ARNs** and **minimum required acti
 | **ECS Task Execution Role** (`gpuq-<env>-ecs-exec`) | `ecs-tasks.amazonaws.com` | `ecr:GetAuthorizationToken`<br>`ecr:BatchCheckLayerAvailability`, `ecr:GetDownloadUrlForLayer`, `ecr:BatchGetImage`<br>`logs:CreateLogStream`, `logs:PutLogEvents`<br>`secretsmanager:GetSecretValue` | `*` (AWS required)<br>Specific `gpuq-<env>-api` ECR ARN<br>Specific `/ecs/gpuq-<env>-api:*` log group<br>Exact `api-token` & `redis-url` Secret ARNs | Cannot read S3 data; cannot read other secrets; cannot invoke runtime APIs |
 | **API Task Role** (`gpuq-<env>-api-task`) | `ecs-tasks.amazonaws.com` | `s3:ListBucket` (Condition: `s3:prefix` in `inputs/*`, `outputs/*`)<br>`s3:PutObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts`<br>`s3:GetObject`, `s3:DeleteObject` | Bucket ARN `<data-bucket>`<br>`<data-bucket>/inputs/*`<br>`<data-bucket>/inputs/*` & `<data-bucket>/outputs/*` | API cannot write to `outputs/*`; cannot modify bucket policies; cannot access Secrets Manager/IAM/EC2 |
 | **Local RTX 4070 Ti Worker** (`gpuq-<env>-rtx-worker` IAM User or Roles Anywhere) | Scoped worker identity (Access Key in `worker/.env` or X.509 Roles Anywhere) | `s3:GetObject`<br>`s3:PutObject`, `s3:AbortMultipartUpload` | `<data-bucket>/inputs/*`<br>`<data-bucket>/outputs/*` | **Cannot delete** any S3 objects (`DeleteObject` denied/omitted); cannot overwrite `inputs/*`; cannot list/read `outputs/*`; zero non-S3 permissions |
-| **Worker Bridge Instance Role** (`gpuq-<env>-bridge`) | `ec2.amazonaws.com` | `AmazonSSMManagedInstanceCore` (managed policy) | Instance profile only | Zero S3, zero Secrets Manager, zero ElastiCache API permissions |
+| **Worker Bridge Instance Role** (`gpuq-<env>-bridge`) | `ec2.amazonaws.com` | `AmazonSSMManagedInstanceCore`<br>Scoped `ssm:GetParameter` (when `bridge_mode = "tailscale"`) | Instance profile + exact `tailscale_auth_key_ssm_param` ARN | Zero S3, zero Secrets Manager, zero ElastiCache API permissions |
 | **Optional ECS GPU Worker Task Role** (`gpuq-<env>-ecs-worker`) | `ecs-tasks.amazonaws.com` | Same S3 object scoping as Local RTX Worker | `<data-bucket>/inputs/*` (RO), `<data-bucket>/outputs/*` (WO) | Only created if `enable_aws_gpu_worker = true` |
 
 *(Additionally, `dev`/`prod` can include a documented Terraform deployment policy scoped to `gpuq-<env>-*` resources and the Terraform state bucket key prefix `env/<env>/*`.)*
@@ -217,13 +217,13 @@ Every role/user is scoped to **exact resource ARNs** and **minimum required acti
 - `aws_ecs_service`: `desired_count = 1` (`dev`) / `2` (`prod`), `enable_execute_command = false` in `prod`, attached to ALB Target Group.
 
 #### 9. `modules/worker_bridge` (Hybrid Connectivity for RTX 4070 Ti → ElastiCache)
-Because Amazon ElastiCache only exists on private VPC subnets (no public IP), your workstation RTX 4070 Ti Docker worker needs a secure path to ElastiCache (`rediss://`). This module provides a tiny, zero-inbound-port `t4g.nano` (~$3/mo) bridge in the VPC with two clean modes (`var.bridge_mode`):
-- **Option 1 (`ssm`, default — zero extra accounts):**
-  - Workstation runs an `aws ssm start-session --document-name AWS-StartPortForwardingSessionToRemoteHost` tunnel mapping `127.0.0.1:6379 -> <elasticache-private-host>:6379`, and `gpuq-worker` connects via `rediss://:<auth>@host.docker.internal:6379/0` (with TLS SNI/host verification or `--add-host`).
-  - Zero inbound security group ports, authenticated entirely by IAM.
-- **Option 2 (`tailscale`):**
-  - `t4g.nano` runs as a Tailscale subnet router advertising the VPC private subnet CIDR (`10.20.0.0/16`).
-  - Workstation (`gpuq-worker`) connects directly to `rediss://:<auth>@<elasticache-private-ip>:6379/0` seamlessly with no manual tunnel process and automatic reconnection.
+Because Amazon ElastiCache only exists on private VPC subnets (no public IP), your workstation RTX 4070 Ti Docker worker needs a secure path to ElastiCache (`rediss://`). This module provides a tiny, zero-inbound-port `t3.micro` / `t4g.nano` bridge in the VPC with two clean modes (`var.bridge_mode`, with `user_data_replace_on_change = true`):
+- **Option 1 (`tailscale`, active in `dev`):**
+  - AL2023 bridge enables IP forwarding + UDP GRO tuning (`tailscale-ethtool.service`), reads `var.tailscale_auth_key_ssm_param` from SSM, and advertises the VPC CIDR (`10.20.0.0/16`) with `--accept-dns=false`.
+  - Pair with Tailscale Split DNS (`cache.amazonaws.com` → VPC DNS `10.20.0.2`) and `tailscale up --accept-routes` on the workstation.
+  - [worker/docker-compose.aws.yml](../worker/docker-compose.aws.yml) uses `network_mode: host` so the container shares host `systemd-resolved` (`127.0.0.53`) and resolves `rediss://:<auth>@master...cache.amazonaws.com:6379/0` with native TLS verification.
+- **Option 2 (`ssm`, default fallback — zero extra accounts):**
+  - Workstation runs `aws ssm start-session --document-name AWS-StartPortForwardingSessionToRemoteHost` mapping `127.0.0.1:6379 -> <elasticache-private-host>:6379`.
 
 #### 10. `modules/ecs_worker` (Optional — `enable_aws_gpu_worker = false` initially)
 Kept disabled while using the local RTX 4070 Ti, and ready to turn on anytime via `enable_aws_gpu_worker = true`:
@@ -246,18 +246,19 @@ Kept disabled while using the local RTX 4070 Ti, and ready to turn on anytime vi
 4. **Stage 2 Apply (Full `dev` Environment):**
    - `terraform apply` brings up VPC, S3, ElastiCache, Secrets Manager, IAM, ALB + ACM, `worker_bridge`, and ECS Fargate `gpuq-api`.
    - Complete ACM DNS CNAME validation (automated if Route53, or add CNAME in external DNS).
-5. **Connect Local RTX 4070 Ti Worker:**
-   - Fetch/configure scoped worker S3 credentials + `REDIS_URL` (from Terraform outputs / Secrets Manager) in `worker/.env`.
-   - Start `docker compose up -d worker` on the workstation.
+5. **Connect Local RTX 4070 Ti Worker & TUI (Tailscale + Compose):**
+   - Store Tailscale auth key in SSM (`/gpuq/<env>/tailscale-auth-key`), approve the VPC CIDR subnet route (`10.20.0.0/16`), and configure Tailscale Split DNS (`cache.amazonaws.com` → `10.20.0.2`).
+   - Run `make aws-worker-setup` ([scripts/aws-worker-setup.sh](../scripts/aws-worker-setup.sh)) to generate `chmod 600` `worker/.env.aws` cleanly (fetching `REDIS_URL`, `STORAGE_URL`, and scoped `gpuq-<env>-rtx4070ti-worker` IAM keys without echoing secrets).
+   - Start `make aws-worker-up` ([worker/docker-compose.aws.yml](../worker/docker-compose.aws.yml)).
+   - Run `make login-aws && make install-tui` to write `~/.config/gpuq/config.toml` (`chmod 600`, `no_port_forward = true`) and install `gpuq`.
 6. **Verify End-to-End:**
    - `curl -fsS https://<domain>/readyz` → `ready`
-   - Launch TUI: `gpuq --api https://<domain> --token <API_TOKEN> --no-port-forward`
-   - Run `transcribe` (tests upload → S3 → ElastiCache → RTX 4070 Ti S3 download → Whisper → S3 upload → TUI download) and `image`/`tts`.
+   - Launch `gpuq` (no `--token` CLI flag needed) and run `transcribe` / `image` / `tts` jobs end-to-end.
 
 ---
 
 ## 5. Rollback & Cost Guardrails
-- **Instant Rollback:** Switch `~/.config/gpuq/config.toml` back to homelab `api_url` and `worker/.env` back to homelab `REDIS_URL` + `DATA_DIR=/data`.
+- **Instant Rollback:** Run `make login && make worker-up` to switch `~/.config/gpuq/config.toml` and `worker` back to homelab (`worker/.env` remains untouched).
 - **Estimated AWS `dev` Idle Cost (with RTX 4070 Ti local):**
   - Single NAT Gateway: ~$32/mo (0 NAT data fee for S3 thanks to S3 Gateway Endpoint)
   - ALB: ~$16/mo

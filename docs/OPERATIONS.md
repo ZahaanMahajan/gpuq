@@ -22,8 +22,9 @@ The **NAS copy is the master**. Anything saved on your PC (`~/gpuq-results`) is 
 
 | Thing | Location | Secret? |
 |---|---|---|
-| API address + token (for you) | `~/.config/gpuq/config` | yes (chmod 600) |
-| Worker settings + Redis password | `worker/.env` | yes (git-ignored) |
+| API address + token (for you) | `~/.config/gpuq/config.toml` (legacy fallback: `~/.config/gpuq/config`) | yes (chmod 600) |
+| Homelab worker settings + Redis password | `worker/.env` | yes (git-ignored) |
+| AWS hybrid worker settings + S3 keys | `worker/.env.aws` | yes (chmod 600, git-ignored) |
 | Cluster secrets | `deploy/k8s/*/secret.yaml` | yes (git-ignored) |
 | NAS folder | NAS `/kubernetes/gpuq`, mounted on this PC at `/mnt/nas/gpuq` | no |
 | Downloaded results | `~/gpuq-results/` | no |
@@ -35,9 +36,12 @@ Fixed addresses: NAS `192.168.29.100`, this PC `192.168.29.146` (the NAS only al
 Run `make` to list them all. The ones you will use:
 
     make doctor        # first thing to run when anything seems wrong
-    make worker-logs   # what is the GPU worker doing?
+    make worker-logs   # what is the homelab GPU worker doing?
     make api-logs      # what is the API doing?
-    make worker-up     # rebuild + restart the worker (after changing worker code or worker/.env)
+    make worker-up     # rebuild + restart the homelab worker (after changing worker code or worker/.env)
+    make aws-worker-setup && make aws-worker-up   # generate worker/.env.aws and start AWS hybrid worker
+    make aws-worker-logs                          # follow AWS hybrid worker logs
+    make login-aws && make install-tui            # log into AWS API and install `gpuq` CLI
     make api-deploy    # build, push and roll out a new API
     ./scripts/roundtrip.sh file.wav     # upload, transcribe, download to ~/gpuq-results
 
@@ -92,8 +96,10 @@ Start with `make doctor`. It checks the chain in order and prints what to do.
     crates/types    the job format shared by the API, TUI, and mirrored in the worker
     crates/api      the API service (REST, SSE, `/metrics`)
     crates/tui      the Rust terminal UI (`gpuq`)
-    worker/         the GPU worker + nvidia_gpu_exporter (Docker)
+    worker/         the GPU worker (`docker-compose.yml` for homelab, `docker-compose.aws.yml` for AWS)
+    infra/          modular AWS Terraform infrastructure (`infra/terraform/aws/`)
     deploy/         Kubernetes manifests (`k8s/{redis,api,storage,monitoring}`) & Grafana JSON
-    scripts/        doctor, login, roundtrip, dlq, rotate-secrets, verify-*
+    scripts/        aws-worker-setup, doctor, login, roundtrip, dlq, rotate-secrets, verify-*
     contracts/      example job used by tests in both languages
-    docs/           this guide, roadmap (PLAN.md), and decision records (adr/)
+    architecture.md end-to-end architecture overview across homelab and AWS hybrid modes
+    docs/           this guide, roadmap (PLAN.md, CLOUD_PLAN.md), and decision records (adr/)

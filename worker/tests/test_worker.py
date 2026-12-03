@@ -1,8 +1,11 @@
 import json
+import threading
+
+import redis
 
 from gpuq_worker import contract as c
 from gpuq_worker.handlers import Handler, register
-from gpuq_worker.main import process
+from gpuq_worker.main import ensure_groups_until_ready, process
 from gpuq_worker.model_manager import ModelManager
 
 
@@ -61,3 +64,30 @@ def test_crashed_worker_job_is_reclaimed(q, cfg):
     q.r.xreadgroup(c.CONSUMER_GROUP, "dead-worker", {"jobs:transcribe": ">"}, count=1)
     d = q.next_delivery()  # claim_idle_ms=0 in test cfg
     assert d is not None and d.job_id == "j1"
+
+
+def test_ensure_groups_until_ready_retries_and_recovers(q):
+    attempts = 0
+    real_ensure = q.ensure_groups
+
+    def flaky_ensure():
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise redis.TimeoutError("waiting for tailscale")
+        real_ensure()
+
+    q.ensure_groups = flaky_ensure
+    stop = threading.Event()
+    assert ensure_groups_until_ready(q, stop, retry_s=0.01) is True
+    assert attempts == 3
+
+
+def test_ensure_groups_until_ready_stops_cleanly(q):
+    def always_down():
+        raise redis.ConnectionError("offline")
+
+    q.ensure_groups = always_down
+    stop = threading.Event()
+    stop.set()
+    assert ensure_groups_until_ready(q, stop, retry_s=0.01) is False

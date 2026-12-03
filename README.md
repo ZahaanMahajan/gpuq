@@ -48,12 +48,18 @@ make doctor && ./scripts/roundtrip.sh some-audio.wav
 make tui
 ```
 
-### Option 2: AWS Cloud + Hybrid Local GPU (Terraform)
-Modular Terraform stack (`bootstrap/`, `modules/`, `environments/{dev,prod}/`) with S3 remote state, ACM HTTPS ALB, ElastiCache TLS, S3 lifecycle storage, and least-privilege IAM — see **[infra/terraform/aws/README.md](infra/terraform/aws/README.md)**.
+### Option 2: AWS Cloud + Hybrid Local GPU (Terraform + Tailscale)
+Modular Terraform stack (`bootstrap/`, `modules/`, `environments/{dev,prod}/`) with S3 remote state, ACM HTTPS ALB, ElastiCache TLS (`rediss://`), S3 lifecycle storage, least-privilege IAM, and a private Tailscale subnet router (`worker_bridge`) — see **[infra/terraform/aws/README.md](infra/terraform/aws/README.md)** and **[architecture.md](architecture.md)**.
 
 ```bash
-# Run TUI against any remote/cloud endpoint without kubectl port-forward:
-gpuq --api https://api.gpuq.example.com --token "$GPUQ_TOKEN" --no-port-forward
+# 1. Generate chmod 600 worker/.env.aws from Terraform + Secrets Manager and start worker
+make aws-worker-setup && make aws-worker-up
+
+# 2. Save AWS API URL + token to ~/.config/gpuq/config.toml (chmod 600) and install `gpuq`
+make login-aws && make install-tui
+
+# 3. Launch the TUI (no CLI tokens or port-forward flags needed)
+gpuq
 ```
 
 ---
@@ -61,11 +67,12 @@ gpuq --api https://api.gpuq.example.com --token "$GPUQ_TOKEN" --no-port-forward
 ## Status & Docs
 
 - **Homelab:** [x] 0 Foundation · [x] 1 Worker · [x] 2 API · [x] 3 NAS Storage · [x] 4 Ops · [x] 5 TUI · [x] 6 Image/TTS/Music · [x] 7 Polish · [x] 8 Hardening
-- **Cloud / AWS:** [x] C1 Object Storage (`STORAGE_URL`) · [x] C2 TF State Bootstrap · [x] C3 TF Modules · [x] C4 TF Environments · [ ] C5 Live AWS Rollout
+- **Cloud / AWS:** [x] C1 Object Storage (`STORAGE_URL`) · [x] C2 TF State Bootstrap · [x] C3 TF Modules · [x] C4 TF Environments · [x] C5 Live AWS Rollout
 
 | Guide | Purpose |
 |---|---|
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Everyday homelab commands, troubleshooting, and runbooks |
+| [architecture.md](architecture.md) | End-to-end system architecture, topologies, and security boundaries |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | Everyday commands, troubleshooting, and runbooks |
 | [docs/PLAN.md](docs/PLAN.md) | Homelab implementation roadmap |
 | [docs/CLOUD_PLAN.md](docs/CLOUD_PLAN.md) | AWS + Hybrid RTX 4070 Ti implementation plan |
 | [docs/CLOUD_MIGRATION.md](docs/CLOUD_MIGRATION.md) | Cloud-agnostic baremetal-to-cloud migration guide |

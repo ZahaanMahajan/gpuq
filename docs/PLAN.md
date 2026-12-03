@@ -1,7 +1,8 @@
 # gpuq Project Status & Phase-Wise Completion Plan
 
-> **Last updated:** 2026-11-30
+> **Last updated:** 2026-12-03
 > **Host & GPU target observed:** Fedora Linux 45 (Workstation Edition) · NVIDIA GeForce RTX 4070 Ti (12,282 MiB / 12 GB VRAM)
+> **Cloud / Hybrid extension:** See [architecture.md](../architecture.md), [CLOUD_PLAN.md](CLOUD_PLAN.md), and [cloud_context.md](../cloud_context.md) for the completed AWS + Tailscale hybrid phases (`C1–C5`).
 
 This document records **what has already been built** in the repository, **what differences exist** from the initial architecture notes, **known gaps**, and a **concrete phase-wise plan** to finish the remaining work.
 
@@ -21,7 +22,7 @@ The original architectural outline numbered phases `0–7`. During implementatio
 | **Phase 5** — TUI | Phase 4. TUI MVP | `crates/tui` (`ratatui`), submit/queue/result/worker screens (polling MVP) | **Done** |
 | **Phase 6** — Image / TTS / Music | Phase 5. Image + TTS | `image`, `tts`, `music` handlers, 12 GB VRAM management, API param validation | **Done** (code & tests; live GPU build/smoke pending) |
 | **Phase 7** — Polish | Phase 6. Realtime + polish | SSE in TUI, cancel/terminate/purge/bulk delete, image/audio previews, queue depth stats, UX polish | **Done** |
-| **Phase 8** — Hardening | Phase 7. Hardening | TLS (`cert-manager`), Traefik SSE/upload tuning, `/metrics`, local Redis PVC, backups, NAS GC | **Remaining** |
+| **Phase 8** — Hardening | Phase 7. Hardening | TLS (`cert-manager`), Traefik SSE/upload tuning, `/metrics`, local Redis PVC, backups, NAS GC | **Done** |
 
 > **Minor stale comments in repo:**
 > - [deploy/k8s/redis/redis.yaml](../deploy/k8s/redis/redis.yaml#L45) comments `# ... (revisit in Phase 7)` (now **Phase 8**).

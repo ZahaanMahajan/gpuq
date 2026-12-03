@@ -110,6 +110,26 @@ def process(
         q.retry_or_fail(d, job, f"{type(e).__name__}: {e}")
 
 
+def ensure_groups_until_ready(
+    q: JobQueue,
+    stop: threading.Event,
+    retry_s: float = 5.0,
+) -> bool:
+    warned = False
+    while not stop.is_set():
+        try:
+            q.ensure_groups()
+            if warned:
+                log.info("redis connection established")
+            return True
+        except (redis.ConnectionError, redis.TimeoutError):
+            if not warned:
+                log.warning("redis unavailable, retrying in %.0fs", retry_s)
+                warned = True
+            stop.wait(retry_s)
+    return False
+
+
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -124,12 +144,14 @@ def main() -> None:
         health_check_interval=30,
     )
     q = JobQueue(r, cfg)
-    q.ensure_groups()
-    storage = storage_from_config(cfg)
-    models = ModelManager(cfg.idle_unload_s)
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
+    if not ensure_groups_until_ready(q, stop):
+        log.info("shutting down")
+        return
+    storage = storage_from_config(cfg)
+    models = ModelManager(cfg.idle_unload_s)
 
     def beat() -> None:
         while not stop.wait(cfg.heartbeat_s):
