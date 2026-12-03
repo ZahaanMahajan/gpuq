@@ -312,7 +312,7 @@ impl SubmitForm {
     fn cycle_option(current: &mut String, presets: &[&str], forward: bool) {
         let next = match presets.iter().position(|&p| p == current.as_str()) {
             Some(idx) if forward => (idx + 1) % presets.len(),
-            Some(idx) if idx == 0 => presets.len() - 1,
+            Some(0) => presets.len() - 1,
             Some(idx) => idx - 1,
             None => 0,
         };
@@ -1513,9 +1513,7 @@ impl App {
     }
 
     fn handle_result_key(&mut self, key: KeyEvent) -> Option<Command> {
-        let Some(ref mut view) = self.result_view else {
-            return None;
-        };
+        let view = self.result_view.as_mut()?;
         match key.code {
             KeyCode::Down | KeyCode::Char('j') => {
                 view.scroll = view.scroll.saturating_add(1);
@@ -1627,9 +1625,8 @@ impl App {
                         }
                         if let (Some(used), Some(total)) = (first.vram_used_mb, first.vram_total_mb)
                         {
-                            if total > 0 {
-                                let pct = (used * 100 / total).min(100);
-                                push_history(&mut self.vram_history, pct);
+                            if let Some(pct) = (used * 100).checked_div(total) {
+                                push_history(&mut self.vram_history, pct.min(100));
                             }
                         }
                     }
